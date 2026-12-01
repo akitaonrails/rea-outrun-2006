@@ -130,6 +130,9 @@ pub fn install_with_wheel(
             "wheel: OR2006C2C.exe imports {}",
             crate::wheel::DLL
         ));
+    } else if !wheel_shown {
+        let _ = fs::remove_file(runtime.join(crate::wheel::DLL));
+        let _ = fs::remove_file(runtime.join(rea_launcher::wheel::dinput::FILE));
     }
     let lods = tweaks.join("OutRun2006Tweaks.lods.ini");
     if lods.is_file() {
@@ -363,8 +366,9 @@ pub fn tweaks_ini(base: &str, settings: &Settings, pack: Option<&Path>, wine: bo
     tweaks_ini_for_wheel(base, settings, pack, wine, false)
 }
 
-/// Like [`tweaks_ini`], setting `[Controls] UseNewInput = false` when the
-/// virtual DirectInput wheel layer (`rea_dinput.dll`) is active.
+/// Like [`tweaks_ini`], setting `[Controls] UseNewInput = false` and
+/// `ControllerHotPlug = false` when the virtual DirectInput wheel layer
+/// (`rea_dinput.dll`) is active.
 pub fn tweaks_ini_for_wheel(
     base: &str,
     settings: &Settings,
@@ -379,6 +383,7 @@ pub fn tweaks_ini_for_wheel(
     ini.set("Controls", "InputBackend", &backend);
     if wheel_shown {
         ini.set("Controls", "UseNewInput", "false");
+        ini.set("Controls", "ControllerHotPlug", "false");
     }
     ini
 }
@@ -1236,5 +1241,17 @@ mod tests {
             wine_overrides(Some("D3D9.DLL=b;dinput8.dll=b;xinput1_3.dll=n;d3d9x.dll=b")),
             format!("{WINE_OVERRIDES};xinput1_3.dll=n;d3d9x.dll=b")
         );
+    }
+
+    #[test]
+    fn wheel_mode_turns_off_tweaks_new_input_and_hotplug() {
+        let s = Settings::default();
+        let active = tweaks_ini_for_wheel(BASE_INI, &s, None, false, true);
+        assert_eq!(active.get("Controls", "UseNewInput"), Some("false"));
+        assert_eq!(active.get("Controls", "ControllerHotPlug"), Some("false"));
+
+        let inactive = tweaks_ini_for_wheel(BASE_INI, &s, None, false, false);
+        assert_eq!(inactive.get("Controls", "UseNewInput"), Some("true"));
+        assert_eq!(inactive.get("Controls", "ControllerHotPlug"), Some("false"));
     }
 }

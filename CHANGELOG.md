@@ -3,6 +3,23 @@
 
 ## Unreleased
 
+### Changed
+
+- Updated `rea-launcher-sdk` to `v0.12.8`.
+
+### Fixed
+
+- `rea_dinput.dll` (`rea-launcher-sdk v0.12.8`, [#7](https://github.com/akitaonrails/rea-outrun-2006/issues/7)):
+  `DirectInput8Create` now wraps into a local pointer before publishing the
+  game's global `IDirectInput8A*`, eliminating a window where an unwrapped
+  pointer could be observed while being released, and `Acquire` no longer
+  floods `rea_wheel.log` with per-frame `Acquire: 0x1` lines when
+  `--wheel-log on` is enabled.
+- `OutRun2006Tweaks.ini`: explicitly forces `ControllerHotPlug = false`
+  alongside `UseNewInput = false` whenever the virtual wheel layer is active,
+  and removes leftover `rea_dinput.dll` / `rea_wheel.ini` from the runtime
+  folder when `wheel = off`.
+
 ## [0.5.2] - 2026-11-28
 
 ### Fixed
