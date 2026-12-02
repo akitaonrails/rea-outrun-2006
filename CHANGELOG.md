@@ -3,6 +3,23 @@
 
 ## Unreleased
 
+### Changed
+
+- Updated `rea-launcher-sdk` to `v0.12.9`.
+
+### Fixed
+
+- `or-play` / AppImage (`rea-launcher-sdk v0.12.9`, [#8](https://github.com/akitaonrails/rea-outrun-2006/issues/8)):
+  `rea_gpu_env` now preserves caller-supplied `__GLX_VENDOR_LIBRARY_NAME`,
+  `LIBGL_ALWAYS_SOFTWARE`, and `__VK_LAYER_NV_optimus` instead of overwriting
+  them with NVIDIA PRIME render offload, so
+  `__GLX_VENDOR_LIBRARY_NAME=mesa LIBGL_ALWAYS_SOFTWARE=1 ./OutRunLauncher-…-x86_64.AppImage`
+  works as a fallback when an NVIDIA Linux driver renders the Wine settings
+  window blank while keeping DXVK/Vulkan on the NVIDIA GPU for the game.
+- Documented the Linux NVIDIA settings-window fallback and the upstream 2006 PC
+  Deep Lake lower-skybox mesh defect (`OutRun2006Tweaks#153`) in `README.md`
+  and `docs/RESEARCH.md` ([#8](https://github.com/akitaonrails/rea-outrun-2006/issues/8)).
+
 ## [0.5.3] - 2026-12-01
 
 ### Changed

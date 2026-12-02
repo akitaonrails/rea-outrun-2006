@@ -16,6 +16,7 @@ page, the projects' own repositories, ProtonDB/WineHQ for Linux.
 | [DXVK](https://github.com/doitsujin/dxvk) | Direct3D 9 through Vulkan under Wine/Proton | zlib | yes | **Bundled** (32-bit `d3d9.dll`, Wine only); mirrored |
 | Microsoft VC++ 2015–2022 x86 runtime | Needed by the Tweaks DLL; most PCs have only the x64 one | Visual Studio Distributable Code | yes | **Bundled** app-local (three DLLs); the installer is mirrored |
 | SpecialK `d3d9.dll` (shipped by some repacks) | General D3D tweaks | GPL-3.0 | yes | **Not used**: it loads before the real D3D9 and fights Tweaks/DXVK; the runtime copy never takes the game folder's `d3d9.dll` |
+| OutRun2006Tweaks Deep Lake Skybox Fix 1.0 ([OutRun2006Tweaks#153](https://github.com/emoose/OutRun2006Tweaks/issues/153)) | Restores the lower half of Deep Lake's skybox mesh (`Stage/LAKE/obj_course_obj_sky_lake_pmt.sz`), missing from the 2006 PC port | none (converted Sega Xbox model asset) | no | **Not bundled**: contains a Sega binary model asset without redistribution permission (`STANDARDS.md`) |
 | Community online server (clarissa.port0.org) | Online play after SEGA's servers closed | — | yes | **Configured** through Tweaks' `DemonwareServerOverride` (Tweaks' default) |
 
 ## Known `OR2006C2C.exe` builds

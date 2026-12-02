@@ -328,6 +328,22 @@ OutRun portable\
   the game's built-in code, open **Edit License**, enter `ENTIRETY` (all
   caps), press **Done**, and choose **No** when asked to save the name
   change (repeat with `MILESANDMILES` for 1,000,000 OutRun Miles).
+- **The settings window opens blank (solid black) on Linux with NVIDIA.**
+  Some recent NVIDIA proprietary driver branches (seen on `595.99.02` beta on
+  Linux Mint 22.3, [#8](https://github.com/akitaonrails/rea-outrun-2006/issues/8))
+  fail to present Wine's 32-bit OpenGL (`eframe`/`glow`) surface. Run the
+  AppImage or `or-play` with Mesa software OpenGL for the settings window
+  (the AppImage's 64-bit WoW64 Wine uses the host's 64-bit Mesa, while the
+  game itself still runs on your NVIDIA GPU through DXVK/Vulkan):
+
+  ```sh
+  __GLX_VENDOR_LIBRARY_NAME=mesa LIBGL_ALWAYS_SOFTWARE=1 ./OutRunLauncher-<version>-x86_64.AppImage
+  ```
+
+- **A dark gap shows below the water horizon on Deep Lake.** The 2006 PC
+  port's `Stage/LAKE/obj_course_obj_sky_lake_pmt.sz` is missing the lower
+  half of the skybox mesh that the Xbox version had (documented upstream in
+  [OutRun2006Tweaks#153](https://github.com/emoose/OutRun2006Tweaks/issues/153)).
 - **Your own `WINEDLLOVERRIDES` don't apply.** Rules for the DLLs the
   launcher sets (`dinput8`, `d3d9`, `mscoree`, `mshtml`) are replaced by
   the launcher's; your other rules are kept.

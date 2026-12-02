@@ -6,7 +6,7 @@ set -u
 # loads it without running, REA_PLAY_HERE finds the vendored ../sdk library.
 PLAY_DIR=$(dirname "$(dirname "$(readlink -f "$0")")")
 # A clean environment: the player's own choice would win every case.
-unset DRI_PRIME __NV_PRIME_RENDER_OFFLOAD __GLX_VENDOR_LIBRARY_NAME VK_DRIVER_FILES VK_ICD_FILENAMES
+unset DRI_PRIME __NV_PRIME_RENDER_OFFLOAD __GLX_VENDOR_LIBRARY_NAME LIBGL_ALWAYS_SOFTWARE __VK_LAYER_NV_optimus VK_DRIVER_FILES VK_ICD_FILENAMES
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 export HOME=$T OR_PREFIX=$T/prefix
 REA_FUNCTIONS_ONLY=1 REA_PLAY_HERE=$PLAY_DIR . "$PLAY_DIR/or-play"
@@ -49,4 +49,5 @@ gpu amd card0 0x1002 amdgpu 1 8589934592
 check "AMD only" amd ""
 check "no GPUs listed" none ""
 DRI_PRIME=0 check "the player's DRI_PRIME wins" inamd ""
+__GLX_VENDOR_LIBRARY_NAME=mesa LIBGL_ALWAYS_SOFTWARE=1 check "the player's Mesa software OpenGL fallback wins on NVIDIA (#8)" nv "" yes
 [ "$fails" = 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }
