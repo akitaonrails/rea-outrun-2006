@@ -3,6 +3,8 @@
 
 ## Unreleased
 
+## [0.5.5] - 2026-12-06
+
 ### Changed
 
 - Updated `rea-launcher-sdk` to `v0.13.0`. For racing wheels: the wheel
@@ -580,7 +582,8 @@ Coast 2 Coast on Windows 10/11 and on Linux (Proton, Wine, AppImage).
   builds and publishes the Windows zip and the AppImage; a weekly workflow
   proposing newer OutRun2006Tweaks builds.
 
-[Unreleased]: https://github.com/akitaonrails/rea-outrun-2006/compare/v0.5.4...HEAD
+[Unreleased]: https://github.com/akitaonrails/rea-outrun-2006/compare/v0.5.5...HEAD
+[0.5.5]: https://github.com/akitaonrails/rea-outrun-2006/compare/v0.5.4...v0.5.5
 [0.5.4]: https://github.com/akitaonrails/rea-outrun-2006/compare/v0.5.3...v0.5.4
 [0.5.3]: https://github.com/akitaonrails/rea-outrun-2006/compare/v0.5.2...v0.5.3
 [0.4.1]: https://github.com/akitaonrails/rea-outrun-2006/compare/v0.4.0...v0.4.1
