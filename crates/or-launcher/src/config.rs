@@ -70,6 +70,9 @@ pub struct Settings {
     pub wheel_lock: Option<rea_launcher::wheel::SteeringLock>,
     /// Force feedback strength for the virtual wheel, 0–100%.
     pub wheel_ffb: Option<u32>,
+    /// `rea_wheel.log` next to the game (the wheel layer's calls), for bug
+    /// reports.
+    pub wheel_log: Option<bool>,
 
     // Extras
     /// Change music mid-race (Back or X = next, Z = previous).
@@ -543,7 +546,7 @@ pub const OPTIONS: &[OptionSpec] = &[
         "Steering wheel",
         "Virtual DirectInput wheel and force feedback layer (rea_dinput.dll, supports Logitech G923, Fanatec, Thrustmaster, etc.). Auto enables it when a wheel is connected.",
     )
-    .with_example("auto"),
+    .with_example("off"),
     OptionSpec::new(
         "wheel_lock",
         Kind::Choice(&[
@@ -567,6 +570,9 @@ pub const OPTIONS: &[OptionSpec] = &[
     )
     .with_aliases(&["wheel-ffb"])
     .with_example("100"),
+    // The SDK's row, as the Colin McRae launchers have it: launcher.cfg and
+    // the flag only (`--wheel-log on`), no window control.
+    rea_launcher::wheel::dinput::options::WHEEL_LOG.with_example("off"),
     OptionSpec::new(
         "cd_switcher",
         Kind::Toggle,
@@ -782,6 +788,7 @@ impl Settings {
             "random_anims" => &mut self.random_anims,
             "show_miles" => &mut self.show_miles,
             "soundtrack_fix" => &mut self.soundtrack_fix,
+            "wheel_log" => &mut self.wheel_log,
             _ => return None,
         })
     }
@@ -833,6 +840,7 @@ impl Settings {
             wheel,
             wheel_lock,
             wheel_ffb,
+            wheel_log,
             cd_switcher,
             music_shuffle,
             skip_logos,
@@ -866,6 +874,7 @@ impl Settings {
                 strength: self.wheel_ffb.unwrap_or(100).min(100) as u8,
                 ..FfbSettings::default()
             },
+            log: self.wheel_log.unwrap_or(false),
             ..Setup::default()
         }
     }

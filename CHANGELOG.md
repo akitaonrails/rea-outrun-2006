@@ -3,6 +3,19 @@
 
 ## Unreleased
 
+### Fixed
+
+- `--wheel-log on` (and `wheel_log = on` in `launcher.cfg`) now exist, as in
+  the Colin McRae launchers: they write the wheel layer's `rea_wheel.log` in
+  the private copy for bug reports. The flag was suggested in
+  [#7](https://github.com/akitaonrails/rea-outrun-2006/issues/7) but the
+  launcher refused it.
+- The `launcher.cfg` template shows `#wheel = off`, the default since
+  0.5.2, instead of `auto`.
+- README: the wheel options (`wheel`, `wheel_lock`, `wheel_ffb`,
+  `wheel_log`) are in the options table, and Troubleshooting says when to
+  use the virtual wheel and how to report a crash with it.
+
 ## [0.5.4] - 2026-12-02
 
 ### Changed
