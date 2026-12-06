@@ -616,9 +616,7 @@ mod app {
                 .parent()
                 .map(|p| p.join("rea_wheel.ini"))
                 .and_then(|p| fs::read_to_string(p).ok());
-            let shared_cal =
-                fs::read_to_string(rea_launcher::hub::HubPaths::shared_wheel_file()).ok();
-            let cal = local_cal.or(shared_cal).unwrap_or_default();
+            let cal = or_launcher::wheel::layer_calibration(local_cal);
             let wheel_ini = or_launcher::wheel::runtime_ini(&wheel_setup, &cal);
             fsx::install(&runtime_dir.join("rea_wheel.ini"), wheel_ini)
                 .map_err(|e| format!("cannot write rea_wheel.ini: {e}"))?;

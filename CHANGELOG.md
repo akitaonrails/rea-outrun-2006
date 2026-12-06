@@ -3,6 +3,17 @@
 
 ## Unreleased
 
+### Fixed
+
+- Racing wheels: the shared `wheel.ini` (the TeknoParrot hubs' and RAD
+  Mobile's calibration) is no longer copied into the wheel layer's
+  `rea_wheel.ini`. It numbers the axes the way SDL does, and copied there
+  it won over everything without being renumbered: on a wheel without a Z
+  axis the brake was read from the wrong axis. The layer from
+  rea-launcher-sdk's next release reads that file itself and renumbers it
+  (rea-launcher-sdk#5); this needs that SDK bump to keep using the shared
+  calibration, and the launcher's own calibration still comes first.
+
 ## [0.5.4] - 2026-12-02
 
 ### Changed
