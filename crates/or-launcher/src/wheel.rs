@@ -32,6 +32,18 @@ pub fn mode_value(shown: bool) -> &'static str {
     if shown { "on" } else { "off" }
 }
 
+/// The calibration the layer's `rea_wheel.ini` carries: the launcher's
+/// own (`local`, its Wheel tab's, numbered the way DirectInput numbers the
+/// axes), else none. The shared `wheel.ini` of the hubs and rea-rad-mobile
+/// is never copied in: it numbers the axes the way SDL does (only the
+/// axes a device has), so on a wheel without some axis its pedals would
+/// land on the wrong one, and a copy here would win over everything. The
+/// layer reads the shared file itself and renumbers it for the wheel it
+/// opens (rea-launcher-sdk `Merge::with_shared`).
+pub fn layer_calibration(local: Option<String>) -> String {
+    local.unwrap_or_default()
+}
+
 /// The runtime's `rea_wheel.ini`: this start's `setup` and any saved
 /// calibration (`""`: none yet, the layer guesses one).
 pub fn runtime_ini(setup: &Setup, calibration: &str) -> String {
@@ -69,6 +81,19 @@ mod tests {
             mode,
             ..Setup::default()
         }
+    }
+
+    /// The review of rea-launcher-sdk#5's fix: the shared, SDL-numbered
+    /// `wheel.ini` must not reach the layer's `rea_wheel.ini`, where it
+    /// would win and never be renumbered (on a wheel without a Z axis the
+    /// brake read the wrong axis).
+    #[test]
+    fn only_the_launchers_own_calibration_reaches_the_layer() {
+        let own = "wheel_vid=0eb7\nwheel_pid=0020\nsteer_axis=0\ngas_axis=1\ngas_rest=32767\n\
+                   gas_peak=-32768\n";
+        assert_eq!(layer_calibration(Some(own.into())), own);
+        let ini = runtime_ini(&setup(Mode::On), &layer_calibration(None));
+        assert!(!ini.contains("gas_axis"), "{ini}");
     }
 
     #[test]

@@ -15,6 +15,13 @@
 - README: the wheel options (`wheel`, `wheel_lock`, `wheel_ffb`,
   `wheel_log`) are in the options table, and Troubleshooting says when to
   use the virtual wheel and how to report a crash with it.
+- Racing wheels: the shared `wheel.ini` (the TeknoParrot hubs' and RAD
+  Mobile's calibration) is no longer copied into the wheel layer's
+  `rea_wheel.ini`. It numbers the axes the way SDL does, and copied there
+  it won over everything without being renumbered: on a wheel without a Z
+  axis the brake was read from the wrong axis. The layer from
+  rea-launcher-sdk v0.13.0 reads that file itself and renumbers it
+  (rea-launcher-sdk#5); the launcher's own calibration still comes first.
 
 ## [0.5.4] - 2026-12-02
 
