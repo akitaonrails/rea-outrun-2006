@@ -3,6 +3,19 @@
 
 ## Unreleased
 
+### Changed
+
+- Updated `rea-launcher-sdk` to `v0.13.0`. For racing wheels: the wheel
+  layer finds pedals whose first reading was all zeros (a Fanatec CSL DD
+  standing still), guesses an uncalibrated pedal's rest only after it has
+  held for 2 s (a pedal held down at start is no longer taken as released),
+  reads the shared `wheel.ini` renumbered to its own axes (on Linux through
+  `REA_HOST_DATA_HOME`, which `or-play` now exports), and with
+  `--wheel-log on` its `rea_wheel.log` names each step before calling the
+  driver for it, so a log cut short by a crash says where
+  ([#7](https://github.com/akitaonrails/rea-outrun-2006/issues/7),
+  rea-launcher-sdk#5).
+
 ### Fixed
 
 - `--wheel-log on` (and `wheel_log = on` in `launcher.cfg`) now exist, as in
