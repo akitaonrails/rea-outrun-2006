@@ -167,7 +167,8 @@ the download and the free space, unpacks it (3.2 GB) and switches it on;
 **Controls**: the steering deadzone, rumble (off, on, motors swapped, or
 merged) with its strength and a **Test rumble** button for Xbox-style
 pads, impulse triggers for Xbox One/Series pads (Windows only), the input
-API (only for a pad that isn't seen), and the manual gearbox.
+API (only for a pad that isn't seen), the manual gearbox, and the steering
+wheel layer (off by default; see **Steering wheels** under Troubleshooting).
 
 **Extras**: the CD switcher (change the music during a race: Back or X
 for the next track, Z for the previous one) with optional shuffle,
@@ -216,6 +217,10 @@ commented. Settings are saved when you press **Play**.
 | `impulse_triggers` / `--impulse-triggers` | Controls: Impulse triggers | `off`, `on`, `swapped`, `merged` | `swapped` | Rumble in the triggers of Xbox One and Series pads, on Windows. |
 | `input_backend` / `--input-backend` | Controls: Input API | `auto`, `wgi`, `raw`, `dinput`, `xinput` | `auto`: WGI on Windows, XInput under Wine and Proton | How the game reads pads; change it only if a pad isn't seen. |
 | `manual_gearbox` / `--manual-gearbox` | Controls: Manual gearbox | `on`, `off` | `off` | Races start with the manual gearbox selected. |
+| `wheel` / `--wheel` | Controls: Steering wheel | `auto`, `on`, `off` | `off` | Shows the game one virtual DirectInput wheel made from your wheel and pedals (`rea_dinput.dll`); OutRun2006Tweaks' own pad input is switched off while it is on. `auto`: only when a wheel is plugged in. |
+| `wheel_lock` / `--wheel-lock` | Controls: Wheel lock | `180`, `270`, `360`, `540`, `900`, `full` | `270` | How far you turn the wheel for full lock in the game. |
+| `wheel_ffb` / `--wheel-ffb` | Controls: Wheel FFB | 0 to 100 | 100 | Force feedback strength for the effects the game makes on the virtual wheel (OutRun 2006 shows no sign of making any). |
+| `wheel_log` / `--wheel-log` | — (file and flag only) | `on`, `off` | `off` | Writes `rea_wheel.log` in the private copy of the game, for bug reports about the wheel layer. |
 | `cd_switcher` / `--cd-switcher` | Extras: CD switcher | `on`, `off` | `on` | Change the music during a race. |
 | `music_shuffle` / `--music-shuffle` | Extras: Shuffle the music | `on`, `off` | `off` | The race music comes in a new order each time the game starts. |
 | `skip_logos` / `--skip-logos` | Extras: Skip the boot logos | `on`, `off` | `on` | Straight to the title screen. |
@@ -317,6 +322,17 @@ OutRun portable\
 - **The pad isn't seen, or the d-pad doesn't move the menus.** Try another
   Input API in the Controls tab (XInput under Wine and Proton, then
   DirectInput). On 8BitDo pads use the X-input mode switch.
+- **Steering wheels.** Many wheels work through OutRun2006Tweaks' own
+  input (the default, `wheel = off`): pick the wheel in its F11 overlay. The **Steering wheel** option is for wheels that
+  don't: it shows the game one virtual DirectInput wheel built from your
+  wheel and pedals. If the game crashes or misbehaves with it on, start
+  `OutRunLauncher --wheel on --wheel-log on` (or set `wheel_log = on` in
+  `launcher.cfg`), and attach `rea_wheel.log` from the private copy
+  (`%LOCALAPPDATA%\OutRunLauncher\OutRun2006`) to your report, with your
+  wheel's model. OutRun 2006 shows no sign of using DirectInput force
+  feedback (no effect GUIDs in `OR2006C2C.exe`, no effect calls in our
+  headless runs), so expect the wheel's own centring spring and no road
+  forces from the virtual wheel.
 - **The HD pack is on but the game looks the same.** Check the HD Pack
   tab: the note under the folder says whether it holds the pack.
   `launcher.log` says which folder the game was given.

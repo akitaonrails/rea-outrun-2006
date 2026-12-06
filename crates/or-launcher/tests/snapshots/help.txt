@@ -30,6 +30,7 @@ OutRunLauncher [options]
   --wheel auto|on|off                         Steering wheel
   --wheel-lock 180|270|360|540|900|full       Wheel lock
   --wheel-ffb <0-100>                         Wheel FFB
+  --wheel-log on|off                          Wheel log
   --cd-switcher on|off                        CD switcher
   --music-shuffle on|off                      Shuffle the music
   --skip-logos on|off                         Skip the boot logos

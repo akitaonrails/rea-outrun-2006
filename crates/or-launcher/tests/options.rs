@@ -196,6 +196,14 @@ const CASES: &[(&str, &str, Lands)] = &[
         "75",
         Lands::Settings(|s| s.wheel_setup().ffb.strength == 75),
     ),
+    (
+        "wheel_log",
+        "on",
+        Lands::Settings(|s| {
+            s.wheel_setup().log
+                && or_launcher::wheel::runtime_ini(&s.wheel_setup(), "").contains("\nlog = on\n")
+        }),
+    ),
 ];
 
 fn lands(s: &Settings, key: &str, value: &str, lands: &Lands, how: &str) {
