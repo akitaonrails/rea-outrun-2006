@@ -122,6 +122,18 @@ pub fn saves_out(rt_save: &Path, saves_dir: &Path, state: &Path) -> io::Result<V
     saves(rt_save, saves_dir, state).after()
 }
 
+/// Whether `runtime`'s `CrashDumps` folder holds a crash report written by
+/// `OutRun2006Tweaks` (`.dmp` raw minidumps or `.zip` archived crash bundles).
+pub fn has_crash_report(runtime: &Path) -> bool {
+    std::fs::read_dir(runtime.join("CrashDumps")).is_ok_and(|dir| {
+        dir.filter_map(|e| e.ok()).any(|e| {
+            e.path()
+                .extension()
+                .is_some_and(|x| x.eq_ignore_ascii_case("dmp") || x.eq_ignore_ascii_case("zip"))
+        })
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -363,5 +375,24 @@ mod tests {
         );
         assert_eq!(fs::read(saves.join("License.dat")).unwrap(), b"played");
         fs::remove_dir_all(&top).unwrap();
+    }
+
+    #[test]
+    fn crash_reports_include_zipped_mod_dumps() {
+        let rt = temp("crashdumps");
+        let dumps = rt.join("CrashDumps");
+        fs::create_dir_all(&dumps).unwrap();
+        assert!(!has_crash_report(&rt));
+        fs::write(dumps.join("notes.txt"), b"x").unwrap();
+        assert!(!has_crash_report(&rt));
+        // OutRun2006Tweaks zips OR2006C2C.exe.<ts>.dmp + log + ini into a .zip
+        // and deletes the raw .dmp file (#7).
+        let zipped = dumps.join("OR2006C2C.exe.20261206200426.zip");
+        fs::write(&zipped, b"PK\x03\x04").unwrap();
+        assert!(has_crash_report(&rt));
+        fs::remove_file(&zipped).unwrap();
+        fs::write(dumps.join("OR2006C2C.exe.DMP"), b"MDMP").unwrap();
+        assert!(has_crash_report(&rt));
+        fs::remove_dir_all(&rt).unwrap();
     }
 }

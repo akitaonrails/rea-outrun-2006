@@ -698,14 +698,8 @@ mod app {
         xinput::stop_rumble();
         let code = status.code().unwrap_or(1) as u32;
         log_line(&format!("game exited with {code} (0x{code:08X})"));
-        // The mod writes crash reports into CrashDumps.
-        if let Ok(dir) = fs::read_dir(runtime_dir.join("CrashDumps"))
-            && dir.filter_map(|e| e.ok()).any(|e| {
-                e.path()
-                    .extension()
-                    .is_some_and(|x| x.eq_ignore_ascii_case("dmp"))
-            })
-        {
+        // The mod writes crash reports into CrashDumps (.dmp or zipped .zip).
+        if runtime::has_crash_report(&runtime_dir) {
             log_line("the game crashed: a report is in the runtime's CrashDumps folder");
         }
         // Windows loader / NTSTATUS failures (0xC0000135 STATUS_DLL_NOT_FOUND,

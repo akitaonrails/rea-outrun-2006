@@ -3,6 +3,12 @@
 
 ## Unreleased
 
+### Fixed
+
+- `launcher.log` now reports zipped crash bundles (`CrashDumps/*.zip`) as well
+  as raw `.dmp` minidumps when `OutRun2006Tweaks` archives a crash report
+  ([#7](https://github.com/akitaonrails/rea-outrun-2006/issues/7)).
+
 ## [0.5.5] - 2026-12-06
 
 ### Changed
