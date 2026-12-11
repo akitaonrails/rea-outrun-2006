@@ -417,17 +417,23 @@ fn reset_overlay_keys(user_ini: &Path, log: &mut dyn FnMut(&str)) -> Result<(), 
     Ok(())
 }
 
-/// Points Tweaks at the HD pack where it was unzipped (no copy), or at the
-/// game's own `textures` folder. The pack draws Clarissa as in the
-/// Japanese release, so she is restored with it.
+/// Points Tweaks at the HD pack where it was unzipped (no copy), or turns
+/// texture replacement off when no pack is active. Tweaks' background
+/// `EnableTextureCache` prefetcher (`LoadXmtsetObject_Step1/Step3` in
+/// `hooks_textures.cpp`) spawns a detached worker thread that locks `mtx1`
+/// while main-thread lookups lock `mtx2` on the same `FileDataCache` map and
+/// LRU list, stalling stage streaming forever when the worker races or runs
+/// out of 32-bit address space (issue #10). Keeping `EnableTextureCache =
+/// false` still loads and caches replacement DDS files synchronously on the
+/// main thread when a pack is enabled.
 pub fn texture_keys(ini: &mut Ini, pack: Option<&Path>) {
+    let active = if pack.is_some() { "true" } else { "false" };
     let folder = pack.map_or_else(|| "textures".to_string(), |p| p.display().to_string());
     ini.set("Graphics", "TextureBaseFolder", &folder);
-    ini.set(
-        "Misc",
-        "RestoreJPClarissa",
-        if pack.is_some() { "true" } else { "false" },
-    );
+    ini.set("Graphics", "SceneTextureReplacement", active);
+    ini.set("Graphics", "UITextureReplacement", active);
+    ini.set("Graphics", "EnableTextureCache", "false");
+    ini.set("Misc", "RestoreJPClarissa", active);
 }
 
 /// The DLL overrides the game needs under Wine: the mod's `dinput8.dll`
@@ -764,7 +770,7 @@ mod tests {
         let user = runtime.join(USER_INI);
         fs::write(
             &user,
-            "# overlay\n[Performance]\nFramerateLimit = 144\n\n[Overlay]\nEnabled = false\n\n[Graphics]\nSkyGlowFactor = 0\nUIScalingMode = 2\n",
+            "# overlay\n[Performance]\nFramerateLimit = 144\n\n[Overlay]\nEnabled = false\n\n[Graphics]\nSkyGlowFactor = 0\nEnableTextureCache = true\nSceneTextureReplacement = true\nUIScalingMode = 2\n",
         )
         .unwrap();
         let mut lines = Vec::new();
@@ -781,13 +787,15 @@ mod tests {
         let text = fs::read_to_string(&user).unwrap();
         assert!(!text.contains("FramerateLimit"));
         assert!(!text.contains("SkyGlowFactor"));
+        assert!(!text.contains("EnableTextureCache"));
+        assert!(!text.contains("SceneTextureReplacement"));
         assert!(text.contains("# overlay"));
         assert!(text.contains("Enabled = false"));
         assert!(text.contains("UIScalingMode = 2"));
         assert!(
             lines
                 .iter()
-                .any(|l| l == "tweaks: 2 overlay settings the launcher owns were reset")
+                .any(|l| l == "tweaks: 4 overlay settings the launcher owns were reset")
         );
         fs::remove_dir_all(&at).unwrap();
     }
@@ -967,11 +975,14 @@ mod tests {
             "TextureBaseFolder = {}",
             unzipped.join("textures").display()
         )));
+        assert!(tuned.contains("SceneTextureReplacement = true"));
+        assert!(tuned.contains("UITextureReplacement = true"));
+        assert!(tuned.contains("EnableTextureCache = false"));
         assert!(tuned.contains("RestoreJPClarissa = true"));
         // Nothing is copied into the runtime.
         assert!(!runtime.join("textures").exists());
 
-        // Off: the game's own textures folder.
+        // Off: the game's own textures folder, and replacement hooks off.
         s.hd_textures = Some(false);
         install(
             &at.join("game"),
@@ -983,9 +994,12 @@ mod tests {
         )
         .unwrap();
         assert!(ini(&runtime).contains("TextureBaseFolder = textures"));
+        assert!(ini(&runtime).contains("SceneTextureReplacement = false"));
+        assert!(ini(&runtime).contains("UITextureReplacement = false"));
+        assert!(ini(&runtime).contains("EnableTextureCache = false"));
         assert!(ini(&runtime).contains("RestoreJPClarissa = false"));
 
-        // On without a pack: a warning, and the game still starts.
+        // On without a pack: a warning, replacement hooks off, and the game still starts.
         s.hd_textures = Some(true);
         s.hd_textures_folder = Some(at.join("nope"));
         install(
@@ -998,6 +1012,8 @@ mod tests {
         )
         .unwrap();
         assert!(ini(&runtime).contains("TextureBaseFolder = textures"));
+        assert!(ini(&runtime).contains("SceneTextureReplacement = false"));
+        assert!(ini(&runtime).contains("UITextureReplacement = false"));
         assert!(lines.iter().any(|l| l.starts_with("warning: hd textures")));
 
         // No folder chosen: textures-pack next to the launcher.

@@ -75,7 +75,7 @@ SceneTextureReplacement = true
 UITextureReplacement = true
 SceneTextureExtract = false
 UITextureExtract = false
-EnableTextureCache = true
+EnableTextureCache = false
 UseNewTextureAllocator = true
 
 [Audio]

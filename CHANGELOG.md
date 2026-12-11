@@ -5,6 +5,15 @@
 
 ### Fixed
 
+- `OutRun2006Tweaks.ini`: `EnableTextureCache` is now set to `false` (and
+  cleared from `OutRun2006Tweaks.user.ini`), and `SceneTextureReplacement` and
+  `UITextureReplacement` now follow `hd_textures` instead of staying `true`
+  when the HD pack is off. Tweaks' background `EnableTextureCache` prefetcher
+  uses two separate mutexes on one texture cache while holding stage loading
+  at `LoadXmtsetObject_Step3`, which could freeze loading screens and
+  end-of-stage fork streaming on multi-core CPUs; synchronous texture
+  replacement still runs when the HD pack is enabled
+  ([#10](https://github.com/akitaonrails/rea-outrun-2006/issues/10)).
 - `launcher.log` now reports zipped crash bundles (`CrashDumps/*.zip`) as well
   as raw `.dmp` minidumps when `OutRun2006Tweaks` archives a crash report
   ([#7](https://github.com/akitaonrails/rea-outrun-2006/issues/7)).

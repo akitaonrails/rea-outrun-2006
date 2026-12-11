@@ -110,7 +110,15 @@ the projects above. Our own findings so far are Wine/Proton settings:
   (Windows.Gaming.Input) leaves the d-pad dead in menus; XInput (3) works.
   The launcher defaults to XInput under Wine (owner play-test,
   2026-11-02). Drafted for PCGamingWiki and upstream in
-  `docs/CONTRIBUTIONS.md`.
+  `docs/CONTRIBUTIONS.md` (O1).
+- Tweaks' background `EnableTextureCache` prefetcher (`src/hooks_textures.cpp`)
+  locks two different mutexes (`mtx1` in `cacheFile`, `mtx2` in `getFileData`)
+  on the same `FileDataCache` map and LRU list while `LoadXmtsetObject_Step3`
+  blocks stage loading until the detached worker sets `isComplete`. The
+  launcher writes `EnableTextureCache = false` (synchronous main-thread DDS
+  caching still runs when `hd_textures = on`) and turns
+  `SceneTextureReplacement` and `UITextureReplacement` off when no HD pack is
+  active (issue #10; drafted upstream as O2 in `docs/CONTRIBUTIONS.md`).
 - GNU ld 2.47 drops one of two `kernel32.dll` import descriptors in our
   own launcher build; we link with lld (`docs/RUNTIME_NOTES.md`). Not a
   game issue.

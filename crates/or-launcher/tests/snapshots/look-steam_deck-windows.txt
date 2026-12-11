@@ -71,11 +71,11 @@ CarBaseShadowOpacity = 1.0
 DrawDistanceIncrease = 4
 DrawDistanceBehind = 0
 TextureBaseFolder = textures
-SceneTextureReplacement = true
-UITextureReplacement = true
+SceneTextureReplacement = false
+UITextureReplacement = false
 SceneTextureExtract = false
 UITextureExtract = false
-EnableTextureCache = true
+EnableTextureCache = false
 UseNewTextureAllocator = true
 
 [Audio]
