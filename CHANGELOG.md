@@ -3,6 +3,8 @@
 
 ## Unreleased
 
+## [0.5.7] - 2026-12-14
+
 ### Changed
 
 - Updated the bundled OutRun2006Tweaks from `08e5efb4` (2026-08-26) to
@@ -634,7 +636,8 @@ Coast 2 Coast on Windows 10/11 and on Linux (Proton, Wine, AppImage).
   builds and publishes the Windows zip and the AppImage; a weekly workflow
   proposing newer OutRun2006Tweaks builds.
 
-[Unreleased]: https://github.com/akitaonrails/rea-outrun-2006/compare/v0.5.6...HEAD
+[Unreleased]: https://github.com/akitaonrails/rea-outrun-2006/compare/v0.5.7...HEAD
+[0.5.7]: https://github.com/akitaonrails/rea-outrun-2006/compare/v0.5.6...v0.5.7
 [0.5.6]: https://github.com/akitaonrails/rea-outrun-2006/compare/v0.5.5...v0.5.6
 [0.5.5]: https://github.com/akitaonrails/rea-outrun-2006/compare/v0.5.4...v0.5.5
 [0.5.4]: https://github.com/akitaonrails/rea-outrun-2006/compare/v0.5.3...v0.5.4
