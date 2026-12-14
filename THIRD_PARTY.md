@@ -38,7 +38,7 @@ by SHA-256. Add a row (and a pin) before bundling anything new.
 
 | Folder | Component | Licence | Pin |
 | --- | --- | --- | --- |
-| `tweaks/` | OutRun2006Tweaks by emoose, CI build of commit `08e5efb4`, repacked as a release of this repository with its `LICENSE.md` and `SOURCE.txt` (docs/TWEAKS.md): `dinput8.dll`, the DRM-free replacement `OR2006C2C.exe`, `OutRun2006Tweaks.ini`, `OutRun2006Tweaks.lods.ini` | MIT at this commit (the project moved to GPL-3.0 at `021e4bf5`; the release also carries the source); the replacement EXE is derived from SEGA's game EXE | `packaging/tweaks.txt`, https://github.com/emoose/OutRun2006Tweaks |
+| `tweaks/` | OutRun2006Tweaks by emoose, CI build of commit [`1c0eb02f`](https://github.com/emoose/OutRun2006Tweaks/commit/1c0eb02fa64bc29af055aff3efb7d3d8cdf78cfc) (2026-12-13), unmodified, repacked as a release of this repository with its `LICENSE.md` and `SOURCE.txt` (docs/TWEAKS.md): `dinput8.dll`, the DRM-free replacement `OR2006C2C.exe`, `OutRun2006Tweaks.ini`, `OutRun2006Tweaks.lods.ini`; plus our `NOTICE.txt` (`packaging/tweaks/NOTICE.txt`) | GPL-3.0 (`LICENSE.md`, the GPL-3.0 text; the project moved from MIT at `021e4bf5`). Corresponding source: the commit above, and its archive kept as `OutRun2006Tweaks-1c0eb02f-source.tar.gz` in the [`tweaks-1c0eb02f`](https://github.com/akitaonrails/rea-outrun-2006/releases/tag/tweaks-1c0eb02f) release; `NOTICE.txt` lists the submodule commits and FetchContent tags the build uses and the licences of the libraries built into `dinput8.dll` (MIT, BSD, zlib, BSL-1.0, public domain). The replacement EXE is SEGA's program with its disc DRM removed, not covered by the GPL | `packaging/tweaks.txt`, https://github.com/emoose/OutRun2006Tweaks |
 | `soundtrack/` | OutRun2006Tweaks Soundtrack Fix 1.0: `14_Rush_a_Difficulty_1989.ogg.vcdiff` | no licence of its own (published with OutRun2006Tweaks, then MIT); the patch restores SEGA audio | `packaging/soundtrack.txt` |
 | `soundtrack/` | xdelta3 3.1.0 (i686), shipped in the Soundtrack Fix as `xdelta3-3.1.0-i686.exe`, renamed `xdelta3.exe` | GPL-2.0 | https://github.com/jmacd/xdelta-gpl |
 | `linux/` | DXVK 3.1.1, 32-bit `d3d9.dll` (used under Wine and Proton only) | zlib (mirrored in this repository's `thirdparty` release) | `packaging/dxvk.txt`, https://github.com/doitsujin/dxvk |
@@ -52,7 +52,27 @@ by SHA-256. Add a row (and a pin) before bundling anything new.
 | AppImage type2 runtime, release `20251108` (added by `appimagetool` 1.9.1) | MIT | `sdk/packaging/appimage/tools.pins`, https://github.com/AppImage/type2-runtime/releases/tag/20251108 |
 | The AppImage icon `packaging/appimage/outrun-launcher.png` | ours (see Images) | this repository |
 
+## How the GPL-3.0 component is used
+
+OutRun2006Tweaks is GPL-3.0; the launcher is MIT OR Apache-2.0. The two
+are separate programs. `OutRunLauncher.exe` contains and links no
+OutRun2006Tweaks code: it copies the files in `tweaks/` unchanged into its
+private copy of the game, edits the INI's text and starts the game as its
+own process, and the game loads `dinput8.dll`. With the wheel on, the
+SDK's `rea_dinput.dll` (MIT OR Apache-2.0) is loaded into the game too and
+calls `DirectInput8Create`, DirectInput's standard entry point, on
+whatever `dinput8.dll` the game would have used (Tweaks', Wine's or
+Windows'); it does not depend on Tweaks' code. Each package carries the
+GPL-3.0 text (`tweaks/LICENSE.md`), the build's origin (`tweaks/SOURCE.txt`)
+and `tweaks/NOTICE.txt` (copyright, the corresponding source links, the
+bundled libraries' licences, and an offer to send the source on request
+if a link stops working).
+
 ## Owner decisions
+
+- **2026-12-14:** update OutRun2006Tweaks to the GPL-3.0 build `1c0eb02f`
+  (approved by the owner), shipped with the GPL-3.0 text, upstream's
+  notices and the corresponding source links above.
 
 - **2026-11-02:** OutRun2006Tweaks' DRM-free replacement `OR2006C2C.exe`
   (derived from SEGA's EXE, published by the maintained OutRun2006Tweaks

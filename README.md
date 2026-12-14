@@ -507,8 +507,9 @@ the window's tabs, palette and art, and `or-play`'s settings.
 
 ## Credits
 
-- [OutRun2006Tweaks](https://github.com/emoose/OutRun2006Tweaks) by emoose:
-  every fix to the game itself, the DRM-free EXE and the Soundtrack Fix.
+- [OutRun2006Tweaks](https://github.com/emoose/OutRun2006Tweaks) by emoose
+  and its contributors (GPL-3.0): every fix to the game itself, the DRM-free
+  EXE and the Soundtrack Fix.
 - The HD texture pack: Envido32's compilation of the
   [Sonic-TV OR2006Sprites](https://github.com/Sonic-TV/OR2006Sprites)
   project and its contributors.
@@ -539,4 +540,8 @@ SEGA. It contains no game files and only runs a copy you own. Its code is
 licensed under [MIT](LICENSE-MIT) OR [Apache-2.0](LICENSE-APACHE); bundled
 components keep their own licences ([THIRD_PARTY.md](THIRD_PARTY.md)).
 xdelta3 (GPL-2.0) is the unmodified upstream build; its source is at
-<https://github.com/jmacd/xdelta-gpl>.
+<https://github.com/jmacd/xdelta-gpl>. OutRun2006Tweaks (GPL-3.0) is the
+unmodified upstream build of the commit named in `tweaks/SOURCE.txt`; its
+licence, notices and the links to its exact source are in `tweaks/`
+(`LICENSE.md`, `NOTICE.txt`). The launcher only installs and starts it, as a
+separate program.

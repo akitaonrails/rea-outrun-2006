@@ -45,10 +45,14 @@ This file holds only what is specific to OutRun.
 
 ## OutRun-specific rules
 
-- **OutRun2006Tweaks is the engine of the fixes** (MIT at the pinned build,
-  GPL-3.0 from upstream commit `021e4bf5` on): we bundle its replacement
-  EXE and `dinput8.dll`, generate its INI from our settings, and never
-  reimplement what it already patches. Upstream publishes current builds
+- **OutRun2006Tweaks is the engine of the fixes** (GPL-3.0 from upstream
+  commit `021e4bf5` on, so at the pinned build): we bundle its replacement
+  EXE and `dinput8.dll` unmodified, generate its INI from our settings, and
+  never reimplement what it already patches. It stays a separate program:
+  never link, embed or patch its code in ours. Every pin update also
+  updates `packaging/tweaks/NOTICE.txt` (corresponding source, bundled
+  libraries' licences); `packaging/tests/tweaks-notice.sh` fails until it
+  does. Upstream publishes current builds
   only as expiring CI artifacts, so each build we use is repacked as a
   `tweaks-<commit>` release of this repository by
   `packaging/update-tweaks.sh` (`docs/TWEAKS.md`); never edit

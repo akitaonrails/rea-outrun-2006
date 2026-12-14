@@ -3,6 +3,26 @@
 
 ## Unreleased
 
+### Changed
+
+- Updated the bundled OutRun2006Tweaks from `08e5efb4` (2026-08-26) to
+  [`1c0eb02f`](https://github.com/emoose/OutRun2006Tweaks/commit/1c0eb02fa64bc29af055aff3efb7d3d8cdf78cfc)
+  (2026-12-13). New upstream: the girls can drive with character selection
+  (the launcher keeps that off, as before), a brightness slider back in the game's options,
+  the car shine fix (`FixSpecularSign`), a cheaper and a fuller shading fix,
+  the Xbox/arcade OutRun 2 glow (`SkyGlowStyle = 1`, used when Sky glow is
+  on), an overlay font size picked from the resolution, and UPnP port
+  mappings removed on exit. The replacement `OR2006C2C.exe` is unchanged.
+  Every key the launcher writes is still there with the same meaning, and
+  `EnableTextureCache` stays off: the prefetcher it guards is unchanged.
+- OutRun2006Tweaks is now GPL-3.0 (from upstream commit `021e4bf5`). The
+  package's `tweaks/` folder now also holds `NOTICE.txt`: its copyright, links
+  to the exact source of the build (the upstream commit, its archive kept in
+  this repository's `tweaks-1c0eb02f` release, the submodule commits and
+  library tags), and the licences of the libraries built into `dinput8.dll`.
+  `LICENSE.md` there is the GPL-3.0 text. The launcher still only installs
+  and starts the mod as a separate program (`THIRD_PARTY.md`).
+
 ## [0.5.6] - 2026-12-14
 
 ### Changed

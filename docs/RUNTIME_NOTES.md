@@ -25,6 +25,29 @@ What was checked by running the game, newest first. Paths use
 - The HD pack drawn in a race (the download and unpack were checked).
 - `DX/FOG = 1` versus 0 (a side-by-side wasn't captured).
 
+## 2026-12-14 — OutRun2006Tweaks 1c0eb02f, real game, headless (agent)
+
+Setup: the `gaming` distrobox (Wine 11.23, gamescope 3.17.0, NVIDIA RTX),
+the package of this branch (`packaging/package.sh`; `tweaks/dinput8.dll`
+byte-identical to upstream's artifact of run 49069925104), the owner's
+install (`$OR2006_GAME_DIR`, read only; the Tweaks EXE edition
+`68ceb386…`, unchanged in this build), a fresh throwaway prefix, private
+`HOME`/`XDG_*`, a private PipeWire with a null sink and its device monitors
+off, `gamescope --backend headless` 1280×800, `--look steam_deck`, every
+process from `env -i`, stopped with `wineserver -k` after the timeout.
+
+| Check | Result |
+| --- | --- |
+| Tweaks loads and logs | VERIFIED: `OutRun2006Tweaks.log` written; every hook `apply successful`, the new ones included (`FixSpecularSign`, `RestoreBrightnessOption`, `FixIncorrectShading` read as `1`); `EnableTextureCache: false`, the launcher's keys as written; `SkyGlowStyle: 1` (upstream's default) |
+| The game reaches Direct3D and keeps running | VERIFIED: NVIDIA SSAA path, glow buffers sized; still running after 120 s |
+| Crash dumps | none (`CrashDumps/` empty, no `.dmp` or `.zip`) |
+| `--wheel on --wheel-log on`, no wheel plugged in | VERIFIED: `OR2006C2C.exe imports rea_dinput.dll`, Tweaks `UseNewInput: false`, `rea_wheel.log` shows the virtual wheel created and acquired through Tweaks' `dinput8.dll`; still running after 75 s, no crash dump |
+| Leftovers | none of our processes after each run |
+
+Not checked: a race played to the end, the HD pack, a real wheel or pad,
+native Windows. Harmless log lines as before (overlay INI missing, Segoe UI,
+`UPnP: no devices`).
+
 ## 2026-11-03 — SDK v0.4.1, real game, headless (agent)
 
 Setup: the `gaming` distrobox (Wine 11.21, gamescope 3.17.0), the release

@@ -40,9 +40,12 @@ cp "$ROOT/linux/or-play" "$ROOT/linux/README.md" "$ROOT/sdk/rea-play.sh" "$OUT/l
 chmod +x "$OUT/linux/or-play"
 
 # OutRun2006Tweaks: the replacement EXE, dinput8.dll, its two INI files,
-# and the licence and source notes of the build (docs/TWEAKS.md).
+# and the licence and source notes of the build (docs/TWEAKS.md), plus our
+# GPL-3.0 notice: the corresponding source and the bundled libraries'
+# licences (packaging/tweaks/NOTICE.txt).
 unzip -q -j -o "$(fetch tweaks)" dinput8.dll OR2006C2C.exe \
   OutRun2006Tweaks.ini OutRun2006Tweaks.lods.ini LICENSE.md SOURCE.txt -d "$OUT/tweaks"
+cp "$ROOT/packaging/tweaks/NOTICE.txt" "$OUT/tweaks/NOTICE.txt"
 
 # Virtual DirectInput wheel + FFB layer (rea-launcher-dinput, built by packaging/build-dlls.sh).
 DLL_DIR=${REA_DLL_DIR:-$ROOT/target/i686-pc-windows-gnu/dll}
