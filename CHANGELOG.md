@@ -3,6 +3,8 @@
 
 ## Unreleased
 
+## [0.5.6] - 2026-12-14
+
 ### Changed
 
 - Updated `rea-launcher-sdk` to `v0.14.2`.
@@ -612,7 +614,8 @@ Coast 2 Coast on Windows 10/11 and on Linux (Proton, Wine, AppImage).
   builds and publishes the Windows zip and the AppImage; a weekly workflow
   proposing newer OutRun2006Tweaks builds.
 
-[Unreleased]: https://github.com/akitaonrails/rea-outrun-2006/compare/v0.5.5...HEAD
+[Unreleased]: https://github.com/akitaonrails/rea-outrun-2006/compare/v0.5.6...HEAD
+[0.5.6]: https://github.com/akitaonrails/rea-outrun-2006/compare/v0.5.5...v0.5.6
 [0.5.5]: https://github.com/akitaonrails/rea-outrun-2006/compare/v0.5.4...v0.5.5
 [0.5.4]: https://github.com/akitaonrails/rea-outrun-2006/compare/v0.5.3...v0.5.4
 [0.5.3]: https://github.com/akitaonrails/rea-outrun-2006/compare/v0.5.2...v0.5.3
