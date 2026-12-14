@@ -3,7 +3,22 @@
 
 ## Unreleased
 
+### Changed
+
+- Updated `rea-launcher-sdk` to `v0.14.2`.
+
 ### Fixed
+
+- With the wheel on, Windows 11 no longer crashes the game at start
+  (`0xC0000005`, before `rea_wheel.log` is written). `OR2006C2C.exe` keeps
+  its import address tables in read-only `.rdata` and declares no IAT
+  directory; once the launcher added `rea_dinput.dll`'s import, Windows'
+  loader could not write those tables. The SDK now declares the IAT
+  directory so Windows unprotects them; Wine was never affected
+  ([#7](https://github.com/akitaonrails/rea-outrun-2006/issues/7)).
+- `rea_wheel.log` (`wheel_log = on`) is now opened as soon as the game
+  creates DirectInput, so it is written even when the wheel layer only
+  passes the game through.
 
 - `OutRun2006Tweaks.ini`: `EnableTextureCache` is now set to `false` (and
   cleared from `OutRun2006Tweaks.user.ini`), and `SceneTextureReplacement` and
