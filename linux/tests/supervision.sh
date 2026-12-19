@@ -24,6 +24,7 @@ cleanup() {
 trap cleanup EXIT HUP INT TERM
 mkdir -p "$OR_PREFIX/drive_c/users/me/AppData/Local/OutRunLauncher"
 REA_FUNCTIONS_ONLY=1 REA_PLAY_HERE=$PLAY_DIR . "$PLAY_DIR/or-play"
+: > "$OR_PREFIX/$REA_WINEBUS_MARKER"
 REA_TEST=1 REA_SYSFS=$T/nosys
 fails=0
 ok() { echo "ok   $1"; }
