@@ -3,6 +3,8 @@
 
 ## Unreleased
 
+## [0.6.0] - 2026-12-19
+
 ### Added
 
 - **Dedicated Wheel tab and pedal calibration wizard**: added the SDK's full
@@ -667,7 +669,8 @@ Coast 2 Coast on Windows 10/11 and on Linux (Proton, Wine, AppImage).
   builds and publishes the Windows zip and the AppImage; a weekly workflow
   proposing newer OutRun2006Tweaks builds.
 
-[Unreleased]: https://github.com/akitaonrails/rea-outrun-2006/compare/v0.5.7...HEAD
+[Unreleased]: https://github.com/akitaonrails/rea-outrun-2006/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/akitaonrails/rea-outrun-2006/compare/v0.5.7...v0.6.0
 [0.5.7]: https://github.com/akitaonrails/rea-outrun-2006/compare/v0.5.6...v0.5.7
 [0.5.6]: https://github.com/akitaonrails/rea-outrun-2006/compare/v0.5.5...v0.5.6
 [0.5.5]: https://github.com/akitaonrails/rea-outrun-2006/compare/v0.5.4...v0.5.5
