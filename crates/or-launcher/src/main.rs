@@ -133,18 +133,51 @@ mod app {
         }
     }
 
-    /// `%USERPROFILE%\Saved Games\OutRun 2006`, Windows' usual place for
-    /// game saves (inside the prefix under Wine/Proton); `data\Saves` in
-    /// portable mode.
+    /// Windows `Saved Games\OutRun 2006` known folder (inside the prefix under
+    /// Wine/Proton); `data\Saves` in portable mode.
     fn default_saves() -> PathBuf {
         if let Some(data) = portable() {
             return data.join("Saves");
         }
-        std::env::var_os("USERPROFILE")
-            .map(PathBuf::from)
-            .unwrap_or_else(home)
-            .join("Saved Games")
+        rea_launcher_win32::known_folder::saved_games()
+            .unwrap_or_else(|| home().join("Saved Games"))
             .join("OutRun 2006")
+    }
+
+    /// Launchers before v0.6.0 seeded `winebus` with `SDL_ONLY`
+    /// (`Map Controllers = 0`), which kept `winexinput.sys` from seeing
+    /// Xbox-style pads when `OutRun2006Tweaks` ran with `InputBackend = 3`
+    /// (`XInput`, issue #11). Migrate `Map Controllers` from `0` to `1` once
+    /// per prefix, recorded under `HKCU\Software\rea-launcher\OutRunLauncher`
+    /// so any later player edit is respected.
+    fn migrate_winebus_mapped_once() -> Result<bool, String> {
+        use rea_launcher_win32::reg::{Hive, Key};
+        const MARKER_KEY: &str = r"Software\rea-launcher\OutRunLauncher";
+        const MARKER_VAL: &str = "WinebusMapped";
+        let marker = Key::create(Hive::CurrentUser, MARKER_KEY).map_err(|e| e.to_string())?;
+        if marker.dword(MARKER_VAL).map_err(|e| e.to_string())? == Some(1) {
+            return Ok(false);
+        }
+        let mut migrated = false;
+        if let Some(bus) = Key::open_read(Hive::LocalMachine, rea_launcher::wine::WINEBUS_KEY)
+            .map_err(|e| e.to_string())?
+        {
+            let old_sdl_only = bus.dword("DisableHidraw").ok().flatten() == Some(1)
+                && bus.dword("DisableInput").ok().flatten() == Some(1)
+                && bus.dword("Enable SDL").ok().flatten() == Some(1)
+                && bus.dword("Map Controllers").ok().flatten() == Some(0);
+            drop(bus);
+            if old_sdl_only {
+                let bus_rw = Key::create(Hive::LocalMachine, rea_launcher::wine::WINEBUS_KEY)
+                    .map_err(|e| e.to_string())?;
+                bus_rw
+                    .set_dword("Map Controllers", 1)
+                    .map_err(|e| e.to_string())?;
+                migrated = true;
+            }
+        }
+        marker.set_dword(MARKER_VAL, 1).map_err(|e| e.to_string())?;
+        Ok(migrated)
     }
 
     fn find_game(settings: &Settings) -> Result<PathBuf, String> {
@@ -630,9 +663,16 @@ mod app {
         let attached = display::adapters().iter().filter(|a| a.attached).count();
         tweaks::check_adapter(&runtime_dir, attached, &mut |line| log_line(line))?;
         if wine {
-            match wine::seed_winebus(&rea_launcher::wine::SDL_ONLY) {
+            match migrate_winebus_mapped_once() {
                 Ok(true) => log_line(
-                    "wine: controller baseline written (winebus: hidraw and Wine's device mapping off)",
+                    "wine: upgraded earlier winebus Map Controllers=0 to 1 for XInput pads",
+                ),
+                Ok(false) => {}
+                Err(error) => log_line(&format!("warning: winebus upgrade: {error}")),
+            }
+            match wine::seed_winebus(&rea_launcher::wine::SDL_MAPPED) {
+                Ok(true) => log_line(
+                    "wine: controller baseline written (winebus: SDL bridge and XInput controller mapping on)",
                 ),
                 Ok(false) => {}
                 Err(error) => log_line(&format!("warning: wine controller baseline: {error}")),
@@ -691,6 +731,9 @@ mod app {
                 "WINEDEBUG",
                 std::env::var("WINEDEBUG").unwrap_or_else(|_| "-all".into()),
             );
+            if std::env::var_os("SDL_JOYSTICK_HIDAPI").is_none() {
+                command.env("SDL_JOYSTICK_HIDAPI", "0");
+            }
         }
         let status = command.status().map_err(|error| {
             format!("cannot start {}: {error}", runtime_dir.join(EXE).display())

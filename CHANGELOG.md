@@ -3,6 +3,37 @@
 
 ## Unreleased
 
+### Added
+
+- **Dedicated Wheel tab and pedal calibration wizard**: added the SDK's full
+  **Wheel** tab (`Wheel support`, `Wheel` and `Pedals` device pickers,
+  `Steering lock`, `Deadzone`, `Curve`, `Invert throttle`, `Invert brake`,
+  `FFB strength`, `Reverse force feedback`, live steering/pedal bars, and the
+  interactive **Calibrate pedals** wizard writing `rea_wheel.ini`), plus all
+  matching `wheel_*` CLI flags and `launcher.cfg` keys
+  ([#7](https://github.com/akitaonrails/rea-outrun-2006/issues/7)).
+- **Logitech RS50 (`046d:c276`) and dual-clutch rim pedal selection**: updated
+  `rea-launcher-sdk` to `v0.16.0`, recognising the Logitech RS50 direct-drive
+  wheel base and selecting Logitech `lY` / `lRz` pedal axes past resting
+  analog clutch paddles (`lRx` / `lRy`) when uncalibrated
+  ([#7](https://github.com/akitaonrails/rea-outrun-2006/issues/7)).
+
+### Fixed
+
+- **Gamepads ignored in-game on Linux (AppImage and `or-play`)**: `or-play`
+  and `OutRunLauncher.exe` previously seeded `winebus` with
+  `Map Controllers = 0` (`SDL_ONLY`), which prevented `winexinput.sys` from
+  receiving Xbox-style controllers even though `OutRun2006Tweaks` defaults to
+  `InputBackend = 3` (`XInput`) under Wine. Both now seed
+  `Map Controllers = 1` (`SDL_MAPPED`, before `wineserver` boots in `or-play`),
+  upgrade existing pre-0.6.0 prefixes from `0` to `1` once, and set
+  `SDL_JOYSTICK_HIDAPI=0` under Wine so `OutRun2006Tweaks`'s Windows SDL3
+  reads `winexinput.sys` cleanly
+  ([#11](https://github.com/akitaonrails/rea-outrun-2006/issues/11)).
+- **Windows `Saved Games` known folder**: default save storage now queries
+  Windows' `FOLDERID_SavedGames` shell API (`rea-launcher-sdk` v0.16.0)
+  instead of assuming `%USERPROFILE%\Saved Games`.
+
 ## [0.5.7] - 2026-12-14
 
 ### Changed

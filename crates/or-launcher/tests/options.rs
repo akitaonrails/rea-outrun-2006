@@ -185,6 +185,18 @@ const CASES: &[(&str, &str, Lands)] = &[
         Lands::Settings(|s| s.wheel_setup().mode == rea_launcher::wheel::dinput::Mode::On),
     ),
     (
+        "wheel_device",
+        "{a1b2c3d4-0000-0000-0000-000000000001}",
+        Lands::Settings(|s| {
+            s.wheel_setup().wheel.device == "{a1b2c3d4-0000-0000-0000-000000000001}"
+        }),
+    ),
+    (
+        "wheel_pedals",
+        "{a1b2c3d4-0000-0000-0000-000000000002}",
+        Lands::Settings(|s| s.wheel_setup().pedals == "{a1b2c3d4-0000-0000-0000-000000000002}"),
+    ),
+    (
         "wheel_lock",
         "540",
         Lands::Settings(|s| {
@@ -192,9 +204,34 @@ const CASES: &[(&str, &str, Lands)] = &[
         }),
     ),
     (
+        "wheel_deadzone",
+        "4",
+        Lands::Settings(|s| s.wheel_setup().deadzone == 4),
+    ),
+    (
+        "wheel_curve",
+        "40",
+        Lands::Settings(|s| s.wheel_setup().linearity == 40),
+    ),
+    (
+        "wheel_invert_throttle",
+        "on",
+        Lands::Settings(|s| s.wheel_setup().wheel.invert_accel),
+    ),
+    (
+        "wheel_invert_brake",
+        "on",
+        Lands::Settings(|s| s.wheel_setup().wheel.invert_brake),
+    ),
+    (
         "wheel_ffb",
         "75",
         Lands::Settings(|s| s.wheel_setup().ffb.strength == 75),
+    ),
+    (
+        "wheel_ffb_invert",
+        "on",
+        Lands::Settings(|s| s.wheel_setup().ffb.invert),
     ),
     (
         "wheel_log",

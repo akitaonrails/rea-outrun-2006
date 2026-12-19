@@ -48,8 +48,9 @@ pub fn plan(settings: &Settings, wine: bool, pack: Option<&Path>) -> Plan {
     if wine {
         env.push(("WINEDLLOVERRIDES".into(), tweaks::wine_overrides(None)));
         env.push(("WINEDEBUG".into(), "-all".into()));
+        env.push(("SDL_JOYSTICK_HIDAPI".into(), "0".into()));
         winebus.extend(
-            rea_launcher::wine::SDL_ONLY
+            rea_launcher::wine::SDL_MAPPED
                 .iter()
                 .map(|(name, value)| (name.to_string(), *value)),
         );

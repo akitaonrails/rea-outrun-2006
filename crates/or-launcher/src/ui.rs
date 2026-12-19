@@ -8,13 +8,16 @@ use std::sync::Arc;
 use or_launcher::directx;
 use or_launcher::window::{METRICS, Outcome, PALETTE, Platform, SIZE, Setup, TITLE, Window};
 use rea_launcher::download::{self, Job, Pin};
+use rea_launcher::wheel::rig::WheelDevices;
 use rea_launcher_ui::eframe;
 use rea_launcher_ui::theme;
 use rea_launcher_ui::window::WindowFit;
-use rea_launcher_win32::{dialog, disk, display, wine, xinput};
+use rea_launcher_win32::{dialog, dinput, disk, display, wine, xinput};
 
 /// Windows' side of the window.
-struct Win32;
+struct Win32 {
+    wheels: dinput::DirectInput,
+}
 
 impl Platform for Win32 {
     fn pick_folder(&self, title: &str) -> Option<PathBuf> {
@@ -58,6 +61,10 @@ impl Platform for Win32 {
             done();
         });
     }
+
+    fn wheel_devices(&mut self) -> &mut dyn WheelDevices {
+        &mut self.wheels
+    }
 }
 
 /// Shows the window over `settings_path`, whose text is `saved` (`None`
@@ -92,7 +99,13 @@ pub fn show(
         wine,
         screen,
     };
-    let window = Window::new(setup, Box::new(Win32), Some(fit));
+    let window = Window::new(
+        setup,
+        Box::new(Win32 {
+            wheels: dinput::DirectInput::start(),
+        }),
+        Some(fit),
+    );
     let outcome = window.outcome();
     eframe::run_native(
         TITLE,

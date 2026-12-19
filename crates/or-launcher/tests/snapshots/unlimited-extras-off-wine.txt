@@ -10,12 +10,13 @@ DX/WINDOWED = 1
 ## environment
 WINEDLLOVERRIDES=dinput8=n,b;d3d9=n,b;mscoree,mshtml=d
 WINEDEBUG=-all
+SDL_JOYSTICK_HIDAPI=0
 
 ## registry (winebus, Wine only, where absent)
 DisableHidraw = dword:1
 DisableInput = dword:1
 Enable SDL = dword:1
-Map Controllers = dword:0
+Map Controllers = dword:1
 
 ## app DLL overrides (Wine: AppDefaults\OR2006C2C.exe\DllOverrides, where absent)
 dinput8 = native,builtin

@@ -109,8 +109,14 @@ the projects above. Our own findings so far are Wine/Proton settings:
 - Under Wine/Proton, Tweaks' default `InputBackend = 0`
   (Windows.Gaming.Input) leaves the d-pad dead in menus; XInput (3) works.
   The launcher defaults to XInput under Wine (owner play-test,
-  2026-11-02). Drafted for PCGamingWiki and upstream in
-  `docs/CONTRIBUTIONS.md` (O1).
+  2026-11-02). Because `OutRun2006Tweaks` `1c0eb02f` uses Windows SDL
+  `3.4.22` with `InputBackend = 3` (`XInput`), `winebus.sys` must have
+  `Map Controllers = 1` (`rea_launcher::wine::SDL_MAPPED`, seeded by
+  `or-play` before `wineserver` boots and by `OutRunLauncher.exe` with a
+  one-time upgrade from pre-0.6.0 `Map Controllers = 0`), and
+  `SDL_JOYSTICK_HIDAPI=0` keeps Windows SDL3 on `winexinput.sys` instead of
+  Wine's synthetic HID PDOs (issue #11). Drafted for PCGamingWiki and
+  upstream in `docs/CONTRIBUTIONS.md` (O1).
 - Tweaks' background `EnableTextureCache` prefetcher (`src/hooks_textures.cpp`)
   locks two different mutexes (`mtx1` in `cacheFile`, `mtx2` in `getFileData`)
   on the same `FileDataCache` map and LRU list while `LoadXmtsetObject_Step3`

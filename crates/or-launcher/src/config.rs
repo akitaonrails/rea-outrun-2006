@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 use rea_launcher::cfg::spec::{self, Kind, OptionSpec, Value};
 use rea_launcher::cfg::{self, KeyStyle, Rejected, Resolution};
 use rea_launcher::ini::Ini;
+use rea_launcher::wheel::dinput::options as wheel_options;
 
 pub use rea_launcher::cfg::{clear_key, read_file, set_key};
 
@@ -64,15 +65,10 @@ pub struct Settings {
     pub input_backend: Option<Backend>,
     /// Start races with the manual gearbox selected.
     pub manual_gearbox: Option<bool>,
-    /// Virtual DirectInput wheel + FFB layer (`rea_dinput.dll`): auto / on / off.
-    pub wheel: Option<rea_launcher::wheel::dinput::Mode>,
-    /// Steering lock for the virtual wheel (180..900 or full; default 270°).
-    pub wheel_lock: Option<rea_launcher::wheel::SteeringLock>,
-    /// Force feedback strength for the virtual wheel, 0–100%.
-    pub wheel_ffb: Option<u32>,
-    /// `rea_wheel.log` next to the game (the wheel layer's calls), for bug
-    /// reports.
-    pub wheel_log: Option<bool>,
+    /// Virtual DirectInput wheel + FFB layer (`rea_dinput.dll`) values.
+    pub wheel: rea_launcher::wheel::dinput::Setup,
+    /// Which wheel keys were explicitly set in `launcher.cfg` or on the CLI.
+    pub wheel_keys: Vec<&'static str>,
 
     // Extras
     /// Change music mid-race (Back or X = next, Z = previous).
@@ -540,39 +536,21 @@ pub const OPTIONS: &[OptionSpec] = &[
         "Races start with the manual gearbox selected.",
     )
     .with_example("off"),
-    OptionSpec::new(
-        "wheel",
-        Kind::Choice(&[("auto", "Auto"), ("on", "On"), ("off", "Off")]),
-        "Steering wheel",
-        "Virtual DirectInput wheel and force feedback layer (rea_dinput.dll, supports Logitech G923, Fanatec, Thrustmaster, etc.). Auto enables it when a wheel is connected.",
-    )
-    .with_example("off"),
-    OptionSpec::new(
-        "wheel_lock",
-        Kind::Choice(&[
-            ("180", "180°"),
-            ("270", "270°"),
-            ("360", "360°"),
-            ("540", "540°"),
-            ("900", "900°"),
-            ("full", "Full"),
-        ]),
-        "Wheel lock",
-        "Degrees of wheel turn for full in-game lock (270° matches the OutRun 2 arcade cabinet).",
-    )
-    .with_aliases(&["wheel-lock"])
-    .with_example("270"),
-    OptionSpec::new(
-        "wheel_ffb",
-        Kind::Range { min: 0, max: 100 },
-        "Wheel FFB",
-        "Force feedback strength for the virtual wheel, 0 to 100%.",
-    )
-    .with_aliases(&["wheel-ffb"])
-    .with_example("100"),
-    // The SDK's row, as the Colin McRae launchers have it: launcher.cfg and
-    // the flag only (`--wheel-log on`), no window control.
-    rea_launcher::wheel::dinput::options::WHEEL_LOG.with_example("off"),
+    wheel_options::WHEEL.with_example("off"),
+    wheel_options::WHEEL_DEVICE,
+    wheel_options::WHEEL_PEDALS,
+    wheel_options::WHEEL_LOCK
+        .with_aliases(&["wheel-lock"])
+        .with_example("270"),
+    wheel_options::WHEEL_DEADZONE.with_example("0"),
+    wheel_options::WHEEL_CURVE.with_example("0"),
+    wheel_options::WHEEL_INVERT_THROTTLE.with_example("off"),
+    wheel_options::WHEEL_INVERT_BRAKE.with_example("off"),
+    wheel_options::WHEEL_FFB
+        .with_aliases(&["wheel-ffb"])
+        .with_example("100"),
+    wheel_options::WHEEL_FFB_INVERT.with_example("off"),
+    wheel_options::WHEEL_LOG.with_example("off"),
     OptionSpec::new(
         "cd_switcher",
         Kind::Toggle,
@@ -721,6 +699,14 @@ impl Settings {
 
     /// One checked value from the file or a flag.
     fn apply(&mut self, key: &str, value: Value) -> Result<(), Rejected> {
+        if self.wheel.apply(key, value) {
+            if let Some(row) = wheel_options::OPTIONS.iter().find(|row| row.key == key)
+                && !self.wheel_keys.contains(&row.key)
+            {
+                self.wheel_keys.push(row.key);
+            }
+            return Ok(());
+        }
         let path = |text: &str| Some(text).filter(|t| !t.is_empty()).map(PathBuf::from);
         match (key, value) {
             ("game", Value::Text(t)) => self.game = path(t),
@@ -750,21 +736,6 @@ impl Settings {
             ("input_backend", Value::Choice(b)) => {
                 self.input_backend = Backend::ALL.into_iter().find(|x| x.key() == b)
             }
-            ("wheel", Value::Choice(m)) => {
-                self.wheel = rea_launcher::wheel::dinput::Mode::parse(m);
-            }
-            ("wheel_lock", Value::Choice(l)) => {
-                self.wheel_lock = if l.eq_ignore_ascii_case("full") {
-                    Some(rea_launcher::wheel::SteeringLock::Full)
-                } else {
-                    l.parse::<i64>()
-                        .ok()
-                        .map(rea_launcher::wheel::SteeringLock::from_setting)
-                };
-            }
-            ("wheel_ffb", Value::Number(n)) => {
-                self.wheel_ffb = Some(n.min(100));
-            }
             (key, Value::Toggle(on)) => *self.toggle(key).ok_or(Rejected::Unknown)? = Some(on),
             _ => return Err(Rejected::Unknown),
         }
@@ -788,7 +759,6 @@ impl Settings {
             "random_anims" => &mut self.random_anims,
             "show_miles" => &mut self.show_miles,
             "soundtrack_fix" => &mut self.soundtrack_fix,
-            "wheel_log" => &mut self.wheel_log,
             _ => return None,
         })
     }
@@ -810,10 +780,14 @@ impl Settings {
     pub fn merged(self, over: Settings) -> Settings {
         macro_rules! merge {
             ($($field:ident),* $(,)?) => {
-                Settings { $($field: over.$field.or(self.$field),)* }
+                Settings {
+                    $($field: over.$field.or(self.$field),)*
+                    wheel: self.wheel,
+                    wheel_keys: self.wheel_keys,
+                }
             }
         }
-        merge!(
+        let mut merged = merge!(
             game,
             runtime,
             saves,
@@ -837,10 +811,6 @@ impl Settings {
             impulse_triggers,
             input_backend,
             manual_gearbox,
-            wheel,
-            wheel_lock,
-            wheel_ffb,
-            wheel_log,
             cd_switcher,
             music_shuffle,
             skip_logos,
@@ -850,7 +820,14 @@ impl Settings {
             show_miles,
             soundtrack_fix,
             scaler,
-        )
+        );
+        for key in over.wheel_keys {
+            let text = over.wheel.value(key).unwrap_or_default();
+            if let Ok(value) = option(key).parse(&text) {
+                let _ = merged.apply(key, value);
+            }
+        }
+        merged
     }
 
     // Effective values: the setting, or the launcher's default.
@@ -859,24 +836,31 @@ impl Settings {
         setting.unwrap_or(true)
     }
 
-    /// Wheel layer setup (`rea_wheel.ini` / `REA_WHEEL_MODE`) for this launch.
-    pub fn wheel_setup(&self) -> rea_launcher::wheel::dinput::Setup {
+    /// OutRun 2006's default wheel setup: opt-in (`Mode::Off`), 270° arcade
+    /// lock, 100% force-feedback strength.
+    pub fn default_wheel_setup() -> rea_launcher::wheel::dinput::Setup {
         use rea_launcher::ffb::FfbSettings;
         use rea_launcher::wheel::dinput::{Mode, Setup};
-        use rea_launcher::wheel::{SteeringLock, WheelSettings};
         Setup {
-            mode: self.wheel.unwrap_or(Mode::Off),
-            wheel: WheelSettings {
-                lock: self.wheel_lock.unwrap_or(SteeringLock::DEFAULT),
-                ..WheelSettings::default()
-            },
+            mode: Mode::Off,
             ffb: FfbSettings {
-                strength: self.wheel_ffb.unwrap_or(100).min(100) as u8,
+                strength: 100,
                 ..FfbSettings::default()
             },
-            log: self.wheel_log.unwrap_or(false),
             ..Setup::default()
         }
+    }
+
+    /// Wheel layer setup (`rea_wheel.ini` / `REA_WHEEL_MODE`) for this launch.
+    pub fn wheel_setup(&self) -> rea_launcher::wheel::dinput::Setup {
+        let mut setup = Self::default_wheel_setup();
+        for &key in &self.wheel_keys {
+            let text = self.wheel.value(key).unwrap_or_default();
+            if let Ok(value) = option(key).parse(&text) {
+                let _ = setup.apply(key, value);
+            }
+        }
+        setup
     }
 
     /// The video resolution to apply, if any beyond the game's own.

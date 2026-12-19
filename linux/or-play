@@ -77,10 +77,31 @@ REA_LOOK_SIZES="original=original coast_to_coast=screen steam_deck=1280x800"
 # With no screen to read (no X display), "screen" would be the helper's
 # 640x480 default; Coast to Coast keeps or-play's 1920x1080 for it. The
 # screen is only read for the look's size here (no REA_FULLSCREEN_SIZE).
+#
+# Wine's controller bridge (winebus): OutRun2006Tweaks defaults to XInput
+# (`InputBackend = 3`) under Wine, so `winexinput.sys` needs `Map Controllers = 1`
+# alongside `Enable SDL = 1`, `DisableHidraw = 1`, and `DisableInput = 1`
+# before `wineserver` boots (issue #11). Prefixes created before v0.6.0 wrote
+# `Map Controllers = 0` (`SDL_ONLY`); `.or-winebus-v2` upgrades that 0 to 1
+# once and shuts `wineserver` down so the session starts with the XInput bus
+# active.
+REA_WINEBUS_MARKER=.or-winebus-v2
+or_seed_winebus() {
+  if [ ! -f "$REA_PREFIX/$REA_WINEBUS_MARKER" ] &&
+     grep -qs '"Map Controllers"=dword:00000000' "$REA_PREFIX/system.reg"; then
+    rea_wine reg add "$REA_WINEBUS_KEY" /v "Map Controllers" /t REG_DWORD /d 1 /f >/dev/null 2>&1
+    rea_wineserver_wait
+  fi
+  rea_seed_winebus
+}
+rea_hook_before_settings() {
+  or_seed_winebus
+}
 rea_hook_before_start() {
   [ -n "$REA_SCREEN" ] || rea_screen_size > /dev/null || REA_SCREEN=1920x1080
+  or_seed_winebus
 }
-REA_FLAG_SWITCHES="--no-window --settings --linux --check --download-hd-pack --help"
+REA_FLAG_SWITCHES="--no-window --settings --linux --check --download-hd-pack --download-directx --help"
 
 rea_init || exit 1
 # Tests load the configuration without running anything.

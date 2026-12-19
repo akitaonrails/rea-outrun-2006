@@ -80,9 +80,7 @@ pub struct Form {
     pub impulse_triggers: Feedback,
     pub input_backend: Backend,
     pub manual_gearbox: bool,
-    pub wheel: rea_launcher::wheel::dinput::Mode,
-    pub wheel_lock: rea_launcher::wheel::SteeringLock,
-    pub wheel_ffb: u32,
+    pub wheel: rea_launcher::wheel::dinput::Setup,
 
     // Extras
     pub cd_switcher: bool,
@@ -127,9 +125,7 @@ impl Form {
             impulse_triggers: Feedback::Off,
             input_backend: Backend::default_on(wine),
             manual_gearbox: false,
-            wheel: rea_launcher::wheel::dinput::Mode::Off,
-            wheel_lock: rea_launcher::wheel::SteeringLock::DEFAULT,
-            wheel_ffb: 100,
+            wheel: Settings::default_wheel_setup(),
             cd_switcher: false,
             music_shuffle: false,
             skip_logos: false,
@@ -171,9 +167,7 @@ impl Form {
             impulse_triggers: Feedback::Swapped,
             input_backend: Backend::default_on(wine),
             manual_gearbox: false,
-            wheel: rea_launcher::wheel::dinput::Mode::Off,
-            wheel_lock: rea_launcher::wheel::SteeringLock::DEFAULT,
-            wheel_ffb: 100,
+            wheel: Settings::default_wheel_setup(),
             cd_switcher: true,
             music_shuffle: false,
             skip_logos: true,
@@ -231,11 +225,7 @@ impl Form {
             impulse_triggers: s.impulse_triggers.unwrap_or(Feedback::Swapped),
             input_backend: s.backend_on(wine),
             manual_gearbox: s.manual_gearbox.unwrap_or(false),
-            wheel: s.wheel.unwrap_or(rea_launcher::wheel::dinput::Mode::Off),
-            wheel_lock: s
-                .wheel_lock
-                .unwrap_or(rea_launcher::wheel::SteeringLock::DEFAULT),
-            wheel_ffb: s.wheel_ffb.unwrap_or(100),
+            wheel: s.wheel_setup(),
             cd_switcher: s.cd_switcher.unwrap_or(true),
             music_shuffle: s.music_shuffle.unwrap_or(false),
             skip_logos: s.skip_logos.unwrap_or(true),
@@ -287,9 +277,10 @@ impl Form {
         probe.game.clear();
         probe.saves.clear();
         probe.hd_folder.clear();
-        // The pack, the scaler and the platform are not part of a look.
+        // The pack, the scaler, the wheel rig and the platform are not part of a look.
         probe.hd_textures = false;
         probe.scaler = Scaler::Linear;
+        probe.wheel = Settings::default_wheel_setup();
         probe.wine = wine;
         if probe == Form::original(wine) {
             return Look::Original;
@@ -323,6 +314,7 @@ impl Form {
         let hd_folder = std::mem::take(&mut self.hd_folder);
         let scaler = self.scaler;
         let hd_textures = self.hd_textures;
+        let wheel = self.wheel.clone();
         *self = match look {
             Look::Original => Form::original(wine),
             Look::CoastToCoast => Form::coast_to_coast(screen, wine),
@@ -337,6 +329,7 @@ impl Form {
         self.hd_folder = hd_folder;
         self.scaler = scaler;
         self.hd_textures = hd_textures;
+        self.wheel = wheel;
     }
 
     /// The settings file with this form's values written in; every other
@@ -400,13 +393,6 @@ impl Form {
                 .then(|| self.input_backend.key().into()),
         );
         put("manual_gearbox", Some(self.manual_gearbox.to_string()));
-        put("wheel", Some(self.wheel.key().into()));
-        let lock_key = match self.wheel_lock {
-            rea_launcher::wheel::SteeringLock::Degrees(d) => d.to_string(),
-            rea_launcher::wheel::SteeringLock::Full => "full".to_string(),
-        };
-        put("wheel_lock", Some(lock_key));
-        put("wheel_ffb", Some(self.wheel_ffb.to_string()));
         put("cd_switcher", Some(self.cd_switcher.to_string()));
         put("music_shuffle", Some(self.music_shuffle.to_string()));
         put("skip_logos", Some(self.skip_logos.to_string()));
@@ -416,7 +402,7 @@ impl Form {
         put("show_miles", Some(self.show_miles.to_string()));
         put("soundtrack_fix", Some(self.soundtrack_fix.to_string()));
         put("scaler", Some(self.scaler.key().into()));
-        t
+        self.wheel.to_launcher_cfg(&t)
     }
 }
 
@@ -455,6 +441,8 @@ pub fn look_settings(name: &str, screen: Option<(u32, u32)>, wine: bool) -> Sett
     s.hd_textures = None;
     s.scaler = None;
     s.input_backend = None;
+    s.wheel = rea_launcher::wheel::dinput::Setup::default();
+    s.wheel_keys.clear();
     // Original's "unset" resolution is the game's own size, said out loud.
     s.resolution = Some(form.resolution.unwrap_or(config::ORIGINAL));
     s

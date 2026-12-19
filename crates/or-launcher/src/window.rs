@@ -19,6 +19,8 @@ use std::sync::Arc;
 
 use rea_launcher::download::{self, Job, Phase, Pin};
 use rea_launcher::fsx;
+use rea_launcher::wheel::dinput;
+use rea_launcher::wheel::rig::WheelDevices;
 use rea_launcher_ui::download::{Download, DownloadAction, DownloadState, download_row};
 use rea_launcher_ui::eframe;
 use rea_launcher_ui::egui::{
@@ -29,6 +31,7 @@ use rea_launcher_ui::spec::{RowOptions, mark_rendered, spec_row, spec_row_with};
 use rea_launcher_ui::theme::{
     ButtonText, CardMetrics, Metrics, Palette, body as font, condensed, decal, tint,
 };
+use rea_launcher_ui::wheel::WheelTab;
 use rea_launcher_ui::widgets::{self, Chip, Crop, LookCard};
 use rea_launcher_ui::window::{Layout, WindowFit};
 
@@ -125,6 +128,8 @@ pub trait Platform {
         job: Arc<Job>,
         done: Box<dyn FnOnce() + Send>,
     );
+    /// DirectInput controllers for the Wheel tab's live check and pedal wizard.
+    fn wheel_devices(&mut self) -> &mut dyn WheelDevices;
 }
 
 /// Where the window is opened and on what.
@@ -156,15 +161,17 @@ pub enum Tab {
     Picture,
     HdPack,
     Controls,
+    Wheel,
     Extras,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 5] = [
+    pub const ALL: [Tab; 6] = [
         Tab::Play,
         Tab::Picture,
         Tab::HdPack,
         Tab::Controls,
+        Tab::Wheel,
         Tab::Extras,
     ];
 
@@ -175,11 +182,12 @@ impl Tab {
     }
 }
 
-const TABS: [(Tab, &str); 5] = [
+const TABS: [(Tab, &str); 6] = [
     (Tab::Play, "Play"),
     (Tab::Picture, "Picture"),
     (Tab::HdPack, "HD Pack"),
     (Tab::Controls, "Controls"),
+    (Tab::Wheel, "Wheel"),
     (Tab::Extras, "Extras"),
 ];
 
@@ -301,6 +309,7 @@ pub struct Window {
     dx_rate: Rate,
     dx_result: Option<(String, Color32)>,
     confirm_remove_dx: bool,
+    pub wheel: WheelTab,
     platform: Box<dyn Platform>,
     outcome: Rc<Cell<Outcome>>,
 }
@@ -329,6 +338,8 @@ impl Window {
         let launcher_dir = launcher_dir.unwrap_or_default();
         let bundled = std::fs::read(launcher_dir.join(tweaks::TWEAKS_DIR).join(edition::EXE)).ok();
         let check = check_game(&form.game, bundled.as_deref());
+        let calibration = std::fs::read_to_string(path.with_file_name(dinput::FILE)).ok();
+        let wheel = WheelTab::new(form.wheel.clone(), calibration.as_deref());
         Window {
             checked: form.game.clone(),
             check,
@@ -362,6 +373,7 @@ impl Window {
             dx_rate: Rate::default(),
             dx_result: None,
             confirm_remove_dx: false,
+            wheel,
             platform,
             outcome: Rc::new(Cell::new(Outcome::Closed)),
         }
@@ -404,7 +416,15 @@ impl Window {
         if let Some(dir) = self.path.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
-        match fsx::write_atomic(&self.path, saved) {
+        let calibration_path = self.path.with_file_name(dinput::FILE);
+        let existing = std::fs::read_to_string(&calibration_path).unwrap_or_default();
+        let written = fsx::write_atomic(&self.path, saved).and_then(|()| {
+            match self.wheel.calibration_text(&existing) {
+                Some(text) => fsx::write_atomic(&calibration_path, text),
+                None => Ok(()),
+            }
+        });
+        match written {
             Ok(()) => {
                 self.outcome.set(Outcome::Play);
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
@@ -482,6 +502,7 @@ impl Window {
             Tab::Picture => self.picture_tab(ui),
             Tab::HdPack => self.hd_tab(ui),
             Tab::Controls => self.controls_tab(ui),
+            Tab::Wheel => self.wheel_tab(ui),
             Tab::Extras => self.extras_tab(ui),
         }
         if tab != Tab::Play && self.form != before {
@@ -1077,38 +1098,35 @@ impl Window {
         );
         chip_row(ui, "input_backend", &BACKENDS, &mut f.input_backend, None);
         bool_row(ui, "manual_gearbox", &mut f.manual_gearbox, None);
-        const WHEEL_MODES: [(rea_launcher::wheel::dinput::Mode, &str); 3] = [
-            (rea_launcher::wheel::dinput::Mode::Auto, "Auto"),
-            (rea_launcher::wheel::dinput::Mode::On, "On"),
-            (rea_launcher::wheel::dinput::Mode::Off, "Off"),
-        ];
-        chip_row(ui, "wheel", &WHEEL_MODES, &mut f.wheel, None);
-        let wheel_off = (f.wheel == rea_launcher::wheel::dinput::Mode::Off)
-            .then_some("Turn steering wheel support on (or Auto) first.");
-        const WHEEL_LOCKS: [(rea_launcher::wheel::SteeringLock, &str); 6] = [
-            (rea_launcher::wheel::SteeringLock::Degrees(180), "180°"),
-            (rea_launcher::wheel::SteeringLock::Degrees(270), "270°"),
-            (rea_launcher::wheel::SteeringLock::Degrees(360), "360°"),
-            (rea_launcher::wheel::SteeringLock::Degrees(540), "540°"),
-            (rea_launcher::wheel::SteeringLock::Degrees(900), "900°"),
-            (rea_launcher::wheel::SteeringLock::Full, "Full"),
-        ];
-        chip_row(ui, "wheel_lock", &WHEEL_LOCKS, &mut f.wheel_lock, wheel_off);
-        const WHEEL_FFB: [(u32, &str); 5] = [
-            (0, "0%"),
-            (25, "25%"),
-            (50, "50%"),
-            (75, "75%"),
-            (100, "100%"),
-        ];
-        let wheel_ffb = with_current(&WHEEL_FFB, f.wheel_ffb, |n| format!("{n}%"));
-        chip_row(ui, "wheel_ffb", &wheel_ffb, &mut f.wheel_ffb, wheel_off);
         let pads = match self.pads {
-            0 => "The Test button checks Xbox-style (XInput) pads; in the game, PlayStation and Switch pads rumble too.".to_string(),
-            1 => "One Xbox-style pad connected.".to_string(),
-            n => format!("{n} Xbox-style pads connected."),
+            0 => "The Test button checks Xbox-style (XInput) pads; in the game, PlayStation and Switch pads rumble too. For a DirectInput racing wheel or separate USB pedals, open the Wheel tab.".to_string(),
+            1 => "One Xbox-style pad connected. For a DirectInput racing wheel or separate USB pedals, open the Wheel tab.".to_string(),
+            n => format!("{n} Xbox-style pads connected. For a DirectInput racing wheel or separate USB pedals, open the Wheel tab."),
         };
         widgets::note(ui, &pads);
+    }
+
+    fn wheel_tab(&mut self, ui: &mut egui::Ui) {
+        self.wheel.draw(ui, self.platform.wheel_devices());
+        self.form.wheel = self.wheel.setup.clone();
+        if self.wheel.setup.mode == dinput::Mode::Off {
+            widgets::note(
+                ui,
+                "Off leaves OutRun2006Tweaks' own controller input active. Choose Auto or On when your wheel or separate USB pedals need the launcher's DirectInput virtual wheel and force-feedback layer (rea_dinput.dll).",
+            );
+            return;
+        }
+        ui.add_space(14.0);
+        widgets::heading(ui, "In the game");
+        ui.add_space(4.0);
+        widgets::note(
+            ui,
+            "While the virtual wheel is active, OutRun2006Tweaks' SDL controller layer is turned off so OutRun 2006 reads the combined virtual wheel and its DirectInput force feedback directly, keeping all widescreen, frame-rate, and HD-pack enhancements.",
+        );
+        widgets::note(
+            ui,
+            "If your wheel has extra analog axes (such as dual-clutch paddles on a Logitech RS50 or Pro rim) or separate USB pedals, check Live check above and run Calibrate pedals once so throttle and brake lock onto the exact pedal axes.",
+        );
     }
 
     fn extras_tab(&mut self, ui: &mut egui::Ui) {
@@ -1334,6 +1352,7 @@ mod tests {
         directx_downloads: Arc<AtomicUsize>,
         /// No pad takes the rumble test.
         no_pad: bool,
+        wheels: rea_launcher::wheel::rig::Fixed,
     }
 
     impl Platform for Fake {
@@ -1368,6 +1387,9 @@ mod tests {
             _done: Box<dyn FnOnce() + Send>,
         ) {
             self.directx_downloads.fetch_add(1, Ordering::Relaxed);
+        }
+        fn wheel_devices(&mut self) -> &mut dyn WheelDevices {
+            &mut self.wheels
         }
     }
 
@@ -1460,6 +1482,12 @@ mod tests {
         clear_rendered(&ui.ctx);
         for tab in Tab::ALL {
             show(&mut ui, tab);
+            if tab == Tab::Wheel {
+                // Wheel support starts Off in OutRun 2006; switching to Auto
+                // renders the device, pedal, lock, curve, and FFB controls.
+                ui.get_by_label("Auto").click();
+                ui.run();
+            }
         }
         spec::assert_parity(config::OPTIONS, &rendered_keys(&ui.ctx));
     }
@@ -1496,9 +1524,17 @@ mod tests {
                     "impulse_triggers",
                     "input_backend",
                     "manual_gearbox",
-                    "wheel",
+                ][..],
+            ),
+            (
+                Tab::Wheel,
+                &[
                     "wheel_lock",
+                    "wheel_deadzone",
+                    "wheel_invert_throttle",
+                    "wheel_invert_brake",
                     "wheel_ffb",
+                    "wheel_ffb_invert",
                 ][..],
             ),
             (
@@ -1516,6 +1552,19 @@ mod tests {
             ),
         ] {
             show(&mut ui, tab);
+            if tab == Tab::Wheel {
+                assert!(
+                    ui.get_all_by_label(option("wheel").label).any(|node| {
+                        testing::description(&node).as_deref()
+                            == Some(
+                                "The game sees your controllers as they are, without these settings.",
+                            )
+                    }),
+                    "wheel mode row carries its live description"
+                );
+                ui.get_by_label("Auto").click();
+                ui.run();
+            }
             for key in keys {
                 let row = option(key);
                 // The control (not its row's text label) carries both.
