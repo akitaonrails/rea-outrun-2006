@@ -229,6 +229,44 @@ pub const PORTABLE_IN_GAME: &str = "portable.txt keeps the launcher's copy of th
 /// The keys whose values are folders.
 const FOLDER_KEYS: [&str; 4] = ["game", "runtime", "saves", "hd_textures_folder"];
 
+/// Whether `path` already starts at a filesystem root or Windows drive / UNC
+/// prefix (including `D:\...` when parsed on a Unix host in tests).
+fn is_rooted(path: &Path) -> bool {
+    if path.is_absolute() {
+        return true;
+    }
+    let text = path.to_string_lossy();
+    let bytes = text.as_bytes();
+    text.starts_with('/')
+        || text.starts_with(r"\\")
+        || (bytes.len() >= 3
+            && bytes[0].is_ascii_alphabetic()
+            && bytes[1] == b':'
+            && matches!(bytes[2], b'\\' | b'/'))
+}
+
+/// Resolves a folder from `launcher.cfg` or the command line against `base`
+/// (`OutRunLauncher.exe`'s folder). Rooted paths stay as they are; relative
+/// paths (`data\hd-pack\...`, `..\OutRun 2006` written in portable mode)
+/// become normalized paths under `base` so the game still finds them when
+/// started with `runtime_dir` as its working directory (#12).
+pub fn resolve_folder(path: &Path, base: &Path) -> PathBuf {
+    if base.as_os_str().is_empty() || is_rooted(path) {
+        return path.to_path_buf();
+    }
+    #[cfg(not(windows))]
+    if let Some(s) = path.to_str()
+        && s.contains('\\')
+    {
+        let joined = s
+            .split(['/', '\\'])
+            .filter(|p| !p.is_empty())
+            .fold(base.to_path_buf(), |acc, part| acc.join(part));
+        return rea_launcher::paths::normalize(&joined);
+    }
+    rea_launcher::paths::normalize(&base.join(path))
+}
+
 /// `text` with its absolute folders (`game`, `runtime`, `saves`,
 /// `hd_textures_folder`) written relative to `base`, the launcher's folder
 /// in portable mode, where `paths::relative_to` gives one (not across
@@ -763,17 +801,32 @@ impl Settings {
         })
     }
 
-    /// Where the HD textures come from when they are on: the chosen folder,
-    /// or `textures-pack` next to the launcher.
+    /// Where the HD textures come from when they are on: the chosen folder
+    /// (resolved against `launcher_dir` when portable mode stored it as a
+    /// relative path, #12), or `textures-pack` next to the launcher.
     pub fn hd_textures_source(&self, launcher_dir: &Path) -> Option<PathBuf> {
         if !self.hd_textures.unwrap_or(false) {
             return None;
         }
-        Some(
-            self.hd_textures_folder
-                .clone()
-                .unwrap_or_else(|| launcher_dir.join(TEXTURES_PACK)),
-        )
+        Some(match &self.hd_textures_folder {
+            Some(folder) => resolve_folder(folder, launcher_dir),
+            None => launcher_dir.join(TEXTURES_PACK),
+        })
+    }
+
+    /// Resolves any relative folder settings (`game`, `runtime`, `saves`,
+    /// `hd_textures_folder`) against `base` (`OutRunLauncher.exe`'s folder).
+    pub fn resolve_folders(&mut self, base: &Path) {
+        for slot in [
+            &mut self.game,
+            &mut self.runtime,
+            &mut self.saves,
+            &mut self.hd_textures_folder,
+        ] {
+            if let Some(path) = slot.as_ref() {
+                *slot = Some(resolve_folder(path, base));
+            }
+        }
     }
 
     /// Command-line values override the file's.
@@ -1163,6 +1216,29 @@ mod tests {
         assert!(moved.starts_with("# mine\n") && moved.contains("look = original"));
         assert_eq!(paths_relative_to(&moved, &base), None, "once");
         assert_eq!(paths_relative_to("look = original\n", &base), None);
+
+        let mut resolved = s.clone();
+        resolved.resolve_folders(&base);
+        assert_eq!(
+            resolved.game,
+            Some(PathBuf::from(format!("{r}/g/OutRun 2006")))
+        );
+        assert_eq!(
+            resolved.runtime,
+            Some(PathBuf::from(format!("{r}/g/L/data/OutRun2006")))
+        );
+        assert_eq!(
+            resolved.saves,
+            Some(PathBuf::from(format!("{r}/g/L/saves")))
+        );
+        assert_eq!(
+            resolved.hd_textures_folder,
+            Some(PathBuf::from(format!("{r}/g/L/data/hd-pack/x")))
+        );
+        assert_eq!(
+            s.hd_textures_source(&base),
+            Some(PathBuf::from(format!("{r}/g/L/data/hd-pack/x")))
+        );
     }
 
     fn args(list: &[&str]) -> Result<Settings, String> {

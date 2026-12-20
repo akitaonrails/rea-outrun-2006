@@ -1037,6 +1037,45 @@ mod tests {
     }
 
     #[test]
+    fn portable_relative_hd_textures_folder_writes_absolute_texture_base_for_runtime() {
+        let at = temp("hdpack-portable");
+        let launcher_dir = launcher(&at);
+        let runtime = launcher_dir.join("data/OutRun2006");
+        let pack = launcher_dir.join("data/hd-pack/OR2-HD-GUI-v0.26.09a");
+        fs::create_dir_all(&runtime).unwrap();
+        fs::create_dir_all(pack.join("textures/load")).unwrap();
+        fs::create_dir_all(at.join("game")).unwrap();
+
+        let s = Settings::parse_file(
+            "hd_textures = on\nhd_textures_folder = data\\hd-pack\\OR2-HD-GUI-v0.26.09a\n",
+        )
+        .0;
+        let mut lines = Vec::new();
+        let mut log = |line: &str| lines.push(line.to_string());
+        install(
+            &at.join("game"),
+            &runtime,
+            &launcher_dir,
+            false,
+            &s,
+            &mut log,
+        )
+        .unwrap();
+        let expected = pack.join("textures");
+        let tweaks_text = fs::read_to_string(runtime.join("OutRun2006Tweaks.ini")).unwrap();
+        let parsed = Ini::parse(&tweaks_text);
+        let written = PathBuf::from(parsed.get("Graphics", "TextureBaseFolder").unwrap());
+        assert!(
+            written.is_absolute(),
+            "TextureBaseFolder must be absolute so OR2006C2C.exe running in runtime_dir finds it, got: {}",
+            written.display()
+        );
+        assert_eq!(written, expected);
+        assert!(written.join("load").is_dir());
+        fs::remove_dir_all(&at).unwrap();
+    }
+
+    #[test]
     fn check_names_what_the_package_lacks() {
         let at = temp("check");
         let dir = launcher(&at);

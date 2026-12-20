@@ -566,9 +566,11 @@ mod app {
             detected.name,
             edition::to_hex(&rea_launcher::identify::sha256(&exe_bytes))
         ));
+        let base_dir = launcher_dir().unwrap_or_default();
         let runtime_dir = settings
             .runtime
-            .clone()
+            .as_deref()
+            .map(|p| config::resolve_folder(p, &base_dir))
             .unwrap_or_else(|| home().join("OutRun2006"));
         if check_only {
             return Ok(check(&game, &detected, &runtime_dir, wine, &warnings));

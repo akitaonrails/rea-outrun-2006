@@ -211,11 +211,18 @@ pub enum Check {
 /// the launcher knows or the replacement EXE in `bundled`, or else its
 /// data files are the 2006 release's.
 pub fn check_game(folder: &str, bundled: Option<&[u8]>) -> Check {
+    check_game_in(folder, Path::new(""), bundled)
+}
+
+/// [`check_game`], resolving relative portable paths against `base`
+/// (`OutRunLauncher.exe`'s folder).
+pub fn check_game_in(folder: &str, base: &Path, bundled: Option<&[u8]>) -> Check {
     let folder = folder.trim();
     if folder.is_empty() {
         return Check::Empty;
     }
-    let dir = Path::new(folder);
+    let resolved = config::resolve_folder(Path::new(folder), base);
+    let dir = resolved.as_path();
     if !dir.is_dir() {
         return Check::Problem(format!(
             "No such folder. Choose the folder that holds {}.",
@@ -337,7 +344,7 @@ impl Window {
         }
         let launcher_dir = launcher_dir.unwrap_or_default();
         let bundled = std::fs::read(launcher_dir.join(tweaks::TWEAKS_DIR).join(edition::EXE)).ok();
-        let check = check_game(&form.game, bundled.as_deref());
+        let check = check_game_in(&form.game, &launcher_dir, bundled.as_deref());
         let calibration = std::fs::read_to_string(path.with_file_name(dinput::FILE)).ok();
         let wheel = WheelTab::new(form.wheel.clone(), calibration.as_deref());
         Window {
@@ -490,7 +497,8 @@ impl Window {
         }
         if self.form.game != self.checked {
             self.checked = self.form.game.clone();
-            self.check = check_game(&self.form.game, self.bundled.as_deref());
+            self.check =
+                check_game_in(&self.form.game, &self.launcher_dir, self.bundled.as_deref());
         }
     }
 
@@ -867,7 +875,7 @@ impl Window {
         // launcher (config::Settings::hd_textures_source).
         let folder = match self.form.hd_folder.trim() {
             "" => self.launcher_dir.join(config::TEXTURES_PACK),
-            chosen => PathBuf::from(chosen),
+            chosen => config::resolve_folder(Path::new(chosen), &self.launcher_dir),
         };
         let has_pack = tweaks::texture_base(&folder).is_some();
         let running = self.hd_running();
@@ -917,7 +925,7 @@ impl Window {
         if self.form.hd_folder != before {
             self.hd_result = None;
         }
-        let (note, color) = hd_pack_note(&self.form.hd_folder);
+        let (note, color) = hd_pack_note(&self.form.hd_folder, &self.launcher_dir);
         ui.label(egui::RichText::new(note).font(font(13.0)).color(color));
     }
 
@@ -1298,7 +1306,7 @@ pub const BACKENDS: [(Backend, &str); 4] = [
 ];
 
 /// Whether the chosen HD pack folder holds textures, for the note under it.
-fn hd_pack_note(folder: &str) -> (String, Color32) {
+fn hd_pack_note(folder: &str, launcher_dir: &Path) -> (String, Color32) {
     let folder = folder.trim();
     if folder.is_empty() {
         return (
@@ -1306,7 +1314,8 @@ fn hd_pack_note(folder: &str) -> (String, Color32) {
             MUTED,
         );
     }
-    match tweaks::texture_base(Path::new(folder)) {
+    let resolved = config::resolve_folder(Path::new(folder), launcher_dir);
+    match tweaks::texture_base(&resolved) {
         Some(_) => (
             "Pack found. It's read from there; nothing is copied.".to_string(),
             YELLOW,
@@ -1920,5 +1929,43 @@ mod tests {
         show(&mut ui2, Tab::Play);
         assert!(ui2.state().missing_directx().is_empty());
         ui2.get_by_label("Ready. Press Play or Enter.");
+    }
+
+    #[test]
+    fn portable_relative_paths_find_the_game_and_the_downloaded_hd_pack() {
+        let dirs = Dirs::new("portable-hd");
+        let launcher_dir = dirs.root.join("launcher");
+        let portable_home = launcher_dir.join("data");
+        let pin = hdpack::pin();
+        let pack_dir = pin.dir(&hdpack::root(&portable_home));
+        std::fs::create_dir_all(pack_dir.join("textures/load")).unwrap();
+        std::fs::write(
+            pack_dir.join(download::MARKER),
+            rea_launcher::identify::hex(&pin.sha256),
+        )
+        .unwrap();
+
+        let saved = format!(
+            "game = ..\\game\nhd_textures = on\nhd_textures_folder = data\\hd-pack\\{}\n",
+            pin.name()
+        );
+        let setup = Setup {
+            path: portable_home.join("launcher.cfg"),
+            saved: Some(saved),
+            home: portable_home,
+            launcher_dir: Some(launcher_dir),
+            system_dirs: Vec::new(),
+            linux: false,
+            wine: true,
+            screen: Some((1920, 1080)),
+        };
+        let mut ui = harness(Window::new(setup, Box::new(Fake::default()), None));
+        assert!(ui.state().ready(), "{:?}", ui.state().check());
+        show(&mut ui, Tab::HdPack);
+        // The launcher's own downloaded pack is recognized even when stored
+        // relative to launcher_dir, so Remove is offered instead of
+        // mislabelling it as "Your own copy of the pack".
+        ui.get_by_label("Remove");
+        ui.get_by_label("Pack found. It's read from there; nothing is copied.");
     }
 }

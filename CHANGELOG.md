@@ -9,6 +9,17 @@
 
 ### Fixed
 
+- **HD texture pack not loading in portable mode**: `portable.txt` rewrites
+  `hd_textures_folder` (and `game`, `runtime`, `saves`) in `launcher.cfg`
+  relative to `OutRunLauncher.exe`. The launcher previously wrote that
+  relative path verbatim into `TextureBaseFolder` in `OutRun2006Tweaks.ini`
+  and then started `OR2006C2C.exe` with `runtime_dir` as its working
+  directory, so `OutRun2006Tweaks` looked for the pack under `data\OutRun2006`
+  and loaded no HD textures. Relative folder settings now resolve against the
+  launcher's directory before generating `OutRun2006Tweaks.ini`, running the
+  game, or checking the downloaded pack on the **HD Pack** tab, while
+  `launcher.cfg` stays portable
+  ([#12](https://github.com/akitaonrails/rea-outrun-2006/issues/12)).
 - Wheel layer (`rea_dinput.dll`): `SetCooperativeLevel` now returns `E_HANDLE`
   for null or invalid exclusive/foreground window handles, and zero-duration
   force-feedback effects are created on the physical wheel with `INFINITE`
