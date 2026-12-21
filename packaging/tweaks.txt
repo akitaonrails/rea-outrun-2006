@@ -3,6 +3,6 @@
 # Upstream ships current builds only as expiring CI artifacts, so each
 # build we use is repacked and kept as a release of this repository by
 # packaging/update-tweaks.sh (docs/TWEAKS.md); never edit this by hand.
-# Commit 1c0eb02f (2026-12-13T05:06:05Z), build run 49069925104.
+# Commit c30f7ad1 (2026-12-15T08:16:37Z), build run 49495775810.
 # One line: URL SHA-256.
-https://github.com/akitaonrails/rea-outrun-2006/releases/download/tweaks-1c0eb02f/OutRun2006Tweaks-1c0eb02f.zip 6b37a21b06aaab8b4528d21cca13d9b2fad4a7a2cfd3032eef3d252532d395a1
+https://github.com/akitaonrails/rea-outrun-2006/releases/download/tweaks-c30f7ad1/OutRun2006Tweaks-c30f7ad1.zip 5f3e26750d787724f62f995304c991e80ad626ccfe3956deb6a7e44a13dca628
