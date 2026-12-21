@@ -3,6 +3,34 @@
 
 ## Unreleased
 
+### Changed
+
+- Updated `rea-launcher-sdk` to `v0.18.1`.
+
+### Fixed
+
+- **Steering wheel pedals, shift paddles, and menu buttons ignored in-game
+  (`wheel = on` / `auto`)**: when `rea_dinput.dll` (`UseNewInput = false`) was
+  active, `OR2006C2C.exe` (`68ceb386…`) still used its stock DirectInput axis
+  table `[8, 8, 2, 0, 4, 1, 3]` (reading `"rea wheel"`'s `lZ` throttle axis as
+  a split combined gas/brake pedal, polling `lY` for menu Up/Down, and leaving
+  the negative `-32768..0` half of separate pedal axes dead in `0x402dbf` and
+  `0x402dfb`) and mapped Confirm/Cancel to DirectInput buttons `0` and `1`
+  (the shift paddles on Thrustmaster and Fanatec wheels). The launcher now
+  configures the runtime `OR2006C2C.exe` for separate full-range `lZ` gas and
+  `lRz` brake axes, disables pedal-driven menu scrolling, skips stale pre-0.6.2
+  `License.dat` combined-axis records, and maps shift paddles and rim face/menu
+  buttons for Thrustmaster (`044f:*`), Logitech, and Fanatec wheels
+  ([#14](https://github.com/akitaonrails/rea-outrun-2006/issues/14)).
+- **Portable mode disabling Play after the original game folder is deleted or
+  left on another PC**: once the first portable run has synced the game into
+  `data\OutRun2006` (verified by `.or-manifest` and the synced data files), the
+  settings window, `--check`, and game launches now run directly from
+  `data\OutRun2006` when the original `game` folder is no longer present, and
+  first-time portable setups also auto-detect a sibling game subfolder (such as
+  `OutRun 2006\`) placed next to `OutRunLauncher.exe`
+  ([#13](https://github.com/akitaonrails/rea-outrun-2006/issues/13)).
+
 ## [0.6.1] - 2026-12-20
 
 ### Changed

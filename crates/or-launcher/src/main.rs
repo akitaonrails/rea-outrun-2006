@@ -180,21 +180,20 @@ mod app {
         Ok(migrated)
     }
 
-    fn find_game(settings: &Settings) -> Result<PathBuf, String> {
+    fn find_game(settings: &Settings, base_dir: &Path) -> Option<PathBuf> {
         if let Some(game) = &settings.game {
-            return Ok(game.clone());
+            return Some(game.clone());
         }
-        // A launcher placed in the game folder needs no argument.
-        if let Some(dir) = std::env::current_exe()
-            .ok()
-            .and_then(|path| path.parent().map(Path::to_path_buf))
-            && dir.join(EXE).is_file()
+        if portable().is_some()
+            && let Some(found) = config::discover_portable_game(base_dir)
         {
-            return Ok(dir);
+            return Some(found);
         }
-        Err(format!(
-            "Tell the launcher where the game is: run it once with\n\n  OutRunLauncher --game <folder with {EXE}>\n\nThe folder is remembered."
-        ))
+        // A non-portable launcher placed in the game folder needs no argument.
+        if !base_dir.as_os_str().is_empty() && base_dir.join(EXE).is_file() {
+            return Some(base_dir.to_path_buf());
+        }
+        None
     }
 
     /// launcher.cfg's text, `None` when there is none yet. An unreadable
@@ -378,6 +377,7 @@ mod app {
         game: &Path,
         detected: &edition::Edition,
         runtime_dir: &Path,
+        standalone_portable: bool,
         wine: bool,
         warnings: &[String],
     ) -> u32 {
@@ -389,7 +389,7 @@ mod app {
             .map(|dir| tweaks::check_components(&dir, wine))
             .unwrap_or_default();
         let mut problems = found.errors.clone();
-        if let Err(e) = separate(game, runtime_dir) {
+        if !standalone_portable && let Err(e) = separate(game, runtime_dir) {
             problems.push(e);
         }
         let probe = runtime_dir.join(".or-check");
@@ -545,37 +545,80 @@ mod app {
         if settings.hd_textures_folder.is_none() {
             settings.hd_textures_folder = hdpack::installed(&home());
         }
-        let game = find_game(&settings)?;
-        let exe_path =
-            rea_launcher::paths::find_ignoring_case(&game, EXE).unwrap_or_else(|| game.join(EXE));
-        let exe_bytes = fs::read(&exe_path)
-            .map_err(|error| format!("cannot read {}: {error}", exe_path.display()))?;
-        let bundled =
-            launcher_dir().and_then(|dir| fs::read(dir.join(tweaks::TWEAKS_DIR).join(EXE)).ok());
-        let detected = edition::identify_folder(&game, &exe_bytes, bundled.as_deref()).map_err(|unknown| {
-            format!(
-                "This OR2006C2C.exe is a version the launcher doesn't know, and the game files don't match the 2006 release ({}).\n\nSHA-256: {}\n\nPlease report it at {} with where your copy comes from (Steam, DVD, which repack) and your launcher.log.",
-                unknown.data,
-                edition::to_hex(&unknown.exe_sha256),
-                window::REPORT_URL
-            )
-        })?;
-        log_line(&format!(
-            "game: {} ({}, SHA-256 {})",
-            game.display(),
-            detected.name,
-            edition::to_hex(&rea_launcher::identify::sha256(&exe_bytes))
-        ));
         let base_dir = launcher_dir().unwrap_or_default();
         let runtime_dir = settings
             .runtime
             .as_deref()
             .map(|p| config::resolve_folder(p, &base_dir))
             .unwrap_or_else(|| home().join("OutRun2006"));
+        let configured_game = find_game(&settings, &base_dir);
+        let same_as_runtime = |dir: &Path| {
+            let resolved = config::resolve_folder(dir, &base_dir);
+            paths::relative_to(&resolved, &runtime_dir)
+                .is_some_and(|rel| rel.as_os_str().is_empty())
+        };
+        let standalone_portable = portable().is_some()
+            && runtime::is_ready(&runtime_dir)
+            && configured_game.as_deref().is_none_or(|dir| {
+                let resolved = config::resolve_folder(dir, &base_dir);
+                !resolved.is_dir() || same_as_runtime(dir)
+            });
+
+        let (game, detected) = if standalone_portable {
+            let detected = edition::PORTABLE_COPY;
+            log_line(&format!(
+                "game: {} ({})",
+                runtime_dir.display(),
+                detected.name
+            ));
+            (runtime_dir.join(".or-no-source"), detected)
+        } else {
+            let game = configured_game.ok_or_else(|| {
+                format!(
+                    "Tell the launcher where the game is: run it once with\n\n  OutRunLauncher --game <folder with {EXE}>\n\nThe folder is remembered."
+                )
+            })?;
+            let exe_path = rea_launcher::paths::find_ignoring_case(&game, EXE)
+                .unwrap_or_else(|| game.join(EXE));
+            let exe_bytes = fs::read(&exe_path)
+                .map_err(|error| format!("cannot read {}: {error}", exe_path.display()))?;
+            let bundled = launcher_dir()
+                .and_then(|dir| fs::read(dir.join(tweaks::TWEAKS_DIR).join(EXE)).ok());
+            let detected =
+                edition::identify_folder(&game, &exe_bytes, bundled.as_deref()).map_err(|unknown| {
+                    format!(
+                        "This OR2006C2C.exe is a version the launcher doesn't know, and the game files don't match the 2006 release ({}).\n\nSHA-256: {}\n\nPlease report it at {} with where your copy comes from (Steam, DVD, which repack) and your launcher.log.",
+                        unknown.data,
+                        edition::to_hex(&unknown.exe_sha256),
+                        window::REPORT_URL
+                    )
+                })?;
+            log_line(&format!(
+                "game: {} ({}, SHA-256 {})",
+                game.display(),
+                detected.name,
+                edition::to_hex(&rea_launcher::identify::sha256(&exe_bytes))
+            ));
+            (game, detected)
+        };
         if check_only {
-            return Ok(check(&game, &detected, &runtime_dir, wine, &warnings));
+            let shown_game = if standalone_portable {
+                &runtime_dir
+            } else {
+                &game
+            };
+            return Ok(check(
+                shown_game,
+                &detected,
+                &runtime_dir,
+                standalone_portable,
+                wine,
+                &warnings,
+            ));
         }
-        separate(&game, &runtime_dir)?;
+        if !standalone_portable {
+            separate(&game, &runtime_dir)?;
+        }
         // A launcher that was killed while it played released the
         // instance, but its game may still run from this runtime copy:
         // never sync under it or start a second one.
@@ -592,16 +635,23 @@ mod app {
             &saves_state,
             &settings_path,
         ]);
-        let report = runtime::sync(&game, &runtime_dir)
-            .map_err(|error| format!("cannot prepare {}: {error}", runtime_dir.display()))?;
-        for warning in &report.warnings {
-            log_line(&format!("warning: {warning}"));
+        if standalone_portable {
+            log_line(&format!(
+                "runtime: {} (using existing portable copy; original game folder not present)",
+                runtime_dir.display()
+            ));
+        } else {
+            let report = runtime::sync(&game, &runtime_dir)
+                .map_err(|error| format!("cannot prepare {}: {error}", runtime_dir.display()))?;
+            for warning in &report.warnings {
+                log_line(&format!("warning: {warning}"));
+            }
+            log_line(&format!(
+                "runtime: {} ({} files copied)",
+                runtime_dir.display(),
+                report.brought
+            ));
         }
-        log_line(&format!(
-            "runtime: {} ({} files copied)",
-            runtime_dir.display(),
-            report.brought
-        ));
 
         // The player's saves live outside the runtime copy; the game reads
         // and writes its own SaveGame folder, kept in step before and
@@ -627,31 +677,40 @@ mod app {
         ));
 
         let wheel_setup = settings.wheel_setup();
-        let wheel_shown = or_launcher::wheel::shown(&wheel_setup, rea_launcher_win32::dinput::list);
+        let local_cal = settings_path
+            .parent()
+            .map(|p| p.join("rea_wheel.ini"))
+            .and_then(|p| fs::read_to_string(p).ok());
+        let cal = or_launcher::wheel::layer_calibration(local_cal);
+        let wheel_start =
+            or_launcher::wheel::decide(&wheel_setup, &cal, rea_launcher_win32::dinput::list);
+        let wheel_shown = wheel_start.shown;
         log_line(&format!(
             "wheel support {}: {}",
             wheel_setup.mode.key(),
             if wheel_shown {
-                "virtual wheel active (rea_dinput.dll, Tweaks UseNewInput=false)"
+                match wheel_start.model {
+                    Some((vid, pid)) => format!(
+                        "virtual wheel active (rea_dinput.dll, Tweaks UseNewInput=false, bindings for {vid:04x}:{pid:04x})"
+                    ),
+                    None => "virtual wheel active (rea_dinput.dll, Tweaks UseNewInput=false)"
+                        .to_string(),
+                }
             } else {
-                "off (standard pad/keyboard input)"
+                "off (standard pad/keyboard input)".to_string()
             }
         ));
-        tweaks::install_with_wheel(
+        tweaks::install_for_wheel(
             &game,
             &runtime_dir,
             &launcher_dir().unwrap_or_default(),
             wine,
             &settings,
-            wheel_shown,
+            wheel_start,
+            &cal,
             &mut |line| log_line(line),
         )?;
         if wheel_shown {
-            let local_cal = settings_path
-                .parent()
-                .map(|p| p.join("rea_wheel.ini"))
-                .and_then(|p| fs::read_to_string(p).ok());
-            let cal = or_launcher::wheel::layer_calibration(local_cal);
             let wheel_ini = or_launcher::wheel::runtime_ini(&wheel_setup, &cal);
             fsx::install(&runtime_dir.join("rea_wheel.ini"), wheel_ini)
                 .map_err(|e| format!("cannot write rea_wheel.ini: {e}"))?;
@@ -682,7 +741,7 @@ mod app {
         }
 
         // Remember the game folder; the rest of the file stays as written.
-        if existing.is_none() || saved.game.as_ref() != Some(&game) {
+        if !standalone_portable && (existing.is_none() || saved.game.as_ref() != Some(&game)) {
             let text = config::set_key(file_text, "game", &stored(&game));
             if let Some(parent) = settings_path.parent() {
                 fs::create_dir_all(parent).map_err(|error| error.to_string())?;

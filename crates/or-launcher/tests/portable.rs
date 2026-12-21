@@ -25,7 +25,7 @@ mod program {
 
     /// Runs `exe --check --linux` with `local` as `%LOCALAPPDATA%`, from
     /// another folder, so the launcher can't lean on the current one.
-    fn check(exe: &Path, local: &Path, cwd: &Path) {
+    fn check(exe: &Path, local: &Path, cwd: &Path) -> i32 {
         let mut child = Command::new(exe)
             .args(["--check", "--linux"])
             .env("LOCALAPPDATA", local)
@@ -36,7 +36,10 @@ mod program {
             .spawn()
             .unwrap();
         let started = Instant::now();
-        while child.try_wait().unwrap().is_none() {
+        loop {
+            if let Some(status) = child.try_wait().unwrap() {
+                return status.code().unwrap_or(1);
+            }
             if started.elapsed() > LIMIT {
                 let _ = child.kill();
                 let _ = child.wait();
@@ -60,7 +63,7 @@ mod program {
         fs::copy(env!("CARGO_BIN_EXE_OutRunLauncher"), &exe).unwrap();
 
         // Without portable.txt: the usual home, nothing beside the exe.
-        check(&exe, &local, &elsewhere);
+        let _ = check(&exe, &local, &elsewhere);
         assert!(local.join("OutRunLauncher").join("launcher.log").is_file());
         assert!(!launcher.join("data").exists());
         fs::remove_dir_all(local.join("OutRunLauncher")).unwrap();
@@ -72,7 +75,7 @@ mod program {
         fs::create_dir_all(&data).unwrap();
         let cfg = data.join("launcher.cfg");
         fs::write(&cfg, format!("game = {}\n", game.display())).unwrap();
-        check(&exe, &local, &elsewhere);
+        let _ = check(&exe, &local, &elsewhere);
         let log = fs::read_to_string(data.join("launcher.log")).unwrap();
         assert!(log.contains("portable: everything in"), "{log}");
         assert!(
@@ -88,6 +91,27 @@ mod program {
             "nothing under %LOCALAPPDATA%"
         );
         assert!(fs::read_dir(&elsewhere).unwrap().next().is_none());
+
+        // Issue #13: once data\OutRun2006 has been populated from the player's
+        // game folder, deleting the original game folder still passes --check
+        // and keeps the portable folder self-contained.
+        for sub in ["tweaks", "linux"] {
+            fs::create_dir_all(launcher.join(sub)).unwrap();
+        }
+        fs::write(launcher.join("tweaks/OR2006C2C.exe"), b"tweaks exe").unwrap();
+        fs::write(launcher.join("tweaks/dinput8.dll"), b"tweaks dll").unwrap();
+        fs::write(launcher.join("linux/d3d9.dll"), b"dxvk dll").unwrap();
+        fs::create_dir_all(game.join("Common")).unwrap();
+        fs::write(game.join("OR2006C2C.exe"), b"tweaks exe").unwrap();
+        fs::write(game.join("Common/course.sz"), b"stage data").unwrap();
+        or_launcher::runtime::sync(&game, &data.join("OutRun2006")).unwrap();
+        fs::remove_dir_all(&game).unwrap();
+
+        let code = check(&exe, &local, &elsewhere);
+        let log = fs::read_to_string(data.join("launcher.log")).unwrap();
+        assert_eq!(code, 0, "standalone portable --check failed:\n{log}");
+        assert!(log.contains("Ready to play."), "{log}");
+        assert!(log.contains("portable copy in data\\OutRun2006"), "{log}");
         let _ = fs::remove_dir_all(root.parent().unwrap());
     }
 }

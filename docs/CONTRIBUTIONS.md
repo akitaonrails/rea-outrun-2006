@@ -8,6 +8,7 @@ agent. Only findings verified in the real game are drafted as ready.
 | --- | --- | --- | --- |
 | O1 | Under Wine/Proton, OutRun2006Tweaks' `InputBackend = 0` (Windows.Gaming.Input) loses the d-pad in menus; `InputBackend = 3` (XInput) works | PCGamingWiki *OutRun 2006*, Linux note; an issue at emoose/OutRun2006Tweaks | **ready** (owner play-test, 2026-11-02); not posted |
 | O2 | OutRun2006Tweaks' `FileDataCache` (`src/hooks_textures.cpp`) locks `mtx1` in `cacheFile` and `mtx2` in `getFileData` on the same map/LRU list, and passes `(const char*)ctx.esi` by raw pointer to the detached `cachingThread`, hanging `LoadXmtsetObject_Step3` during loading or fork streaming | Issue at emoose/OutRun2006Tweaks | draft (found via #10 source audit, 2026-12-11); not posted |
+| O3 | DirectInput steering wheels (`UseNewInput = false` on `OR2006C2C.exe` `68ceb386…`): default axes bind combined Gas/Brake to `lZ` and Menu Up/Down to `lY`, and separate-pedal scaling (`0x402dbf`, `0x402dfb`) drops the negative `-32768..0` half of axis travel | PCGamingWiki *OutRun 2006*, Input / Steering wheel note | needs verification (found via #14 disassembly and unit tests, 2026-12-21); not posted |
 
 Evidence: `docs/RUNTIME_NOTES.md`, "2026-11-02 — the owner's play-test
 before v0.1.0" (Wine 11.21, gamescope, Xbox-style pad, Tweaks build
@@ -54,6 +55,16 @@ related but not this.
 > 2. In `LoadXmtsetObject_Step1_dest` (`line 939`), `std::thread(cacheFolderFiles, (const char*)ctx.esi)` decays the argument to a raw `const char*` and only constructs `const std::string& folderPath` after the detached thread begins running, by which point the caller buffer in `esi` may have moved on. Constructing `std::string((const char*)ctx.esi)` before spawning the thread (and guarding `cacheFolderFiles` with `try/catch` so `isComplete` is always set even on `std::bad_alloc`) prevents `LoadXmtsetObject_Step3_dest` (`ctx.eax = 0` while `!isComplete`) from stalling forever.
 >
 > Workaround on the launcher side: setting `EnableTextureCache = false` (and turning `SceneTextureReplacement` and `UITextureReplacement` off when no pack is enabled).
+
+## O3: PCGamingWiki, DirectInput separate pedals and axis defaults (`UseNewInput = false`)
+
+Target: <https://www.pcgamingwiki.com/wiki/OutRun_2006:_Coast_2_Coast> (Input section, needs real-wheel confirmation before posting).
+
+Applies to OutRun2006Tweaks' DRM-free `OR2006C2C.exe` (`3,674,112` bytes, SHA-256 `68ceb386829066f8455b9d027320af962584321f3e2e8a79c72841495a6134c3`) when `UseNewInput = false`:
+
+1. `0x402647` (file offset `0x1a47`, 53 bytes) and `0x404082` (file offset `0x3482`, 82 bytes) initialize the 7 DirectInput axis slots to `[8, 8, 2, 0, 4, 1, 3]`, leaving separate Accelerate and Brake disabled (`8`), combined Gas/Brake on `lZ` (`2`), and Menu Up/Down on `lY` (`1`). Setting `[2, 5, 7, 0, 4, 8, 3]` binds separate Accelerate to `lZ`, separate Brake to `lRz`, Steering to `lX`, and turns Menu Up/Down axis polling off so pedals do not scroll menus.
+2. `0x402dbf` (file offset `0x21bf`, 25 bytes) and `0x402dfb` (file offset `0x21fb`, 25 bytes) scale `0x402fe0`'s signed `-32768..+32767` axis output with `(eax * 255) / 32767`, leaving `-32768..+3855` (the first 56% of separate pedal travel) dead. Replacing both 25-byte blocks with `05 00 80 00 00 79 02 33 c0 69 c0 ff 00 00 00 05 00 ff 00 00 c1 e8 10 90 90` maps the full `-32768..+32767` travel to `0..255`.
+3. `0x738b48` (file offset `0x337b48`, 64 bytes) holds the 16 little-endian `u32` default DirectInput button indices `[A, B, X, Y, LB, RB, GearDown, GearUp, Up, Down, Left, Right, Start, Back, L3, R3]`.
 
 ## Not ready (needs a real-game check first)
 

@@ -73,6 +73,29 @@ pub fn sync(game: &Path, runtime: &Path) -> io::Result<SyncReport> {
     Ok(report)
 }
 
+/// Whether `runtime` holds a completed sync from a game folder: its
+/// `.or-manifest` exists, lists at least one non-owned game data file, and
+/// every non-owned, non-save file in that manifest is present on disk (#13).
+pub fn is_ready(runtime: &Path) -> bool {
+    let Ok(text) = std::fs::read_to_string(runtime.join(MANIFEST)) else {
+        return false;
+    };
+    let manifest = engine::parse_manifest(&text);
+    let mut has_data = false;
+    for (rel, &stamp) in &manifest {
+        if OutRun.owned(rel, stamp) || OutRun.game_written(rel, stamp) {
+            continue;
+        }
+        has_data = true;
+        if !paths::native(runtime, rel).is_file()
+            && paths::find_ignoring_case(runtime, rel).is_none_or(|p| !p.is_file())
+        {
+            return false;
+        }
+    }
+    has_data
+}
+
 /// Removes the temp files launchers before the SDK left when a write was
 /// interrupted (`name.tmp` beside the file); they are only unlinked.
 pub fn remove_old_temps(files: &[&Path]) {
@@ -393,6 +416,32 @@ mod tests {
         fs::remove_file(&zipped).unwrap();
         fs::write(dumps.join("OR2006C2C.exe.DMP"), b"MDMP").unwrap();
         assert!(has_crash_report(&rt));
+        fs::remove_dir_all(&rt).unwrap();
+    }
+
+    #[test]
+    fn portable_runtime_stays_ready_after_source_game_folder_is_deleted() {
+        let game = temp("portable-ready-game");
+        let rt = temp("portable-ready-rt");
+        fs::create_dir_all(game.join("Common")).unwrap();
+        fs::create_dir_all(game.join("SaveGame")).unwrap();
+        fs::write(game.join("OR2006C2C.exe"), b"drm exe").unwrap();
+        fs::write(game.join("Common/course.sz"), b"stage data").unwrap();
+        fs::write(game.join("SaveGame/License.dat"), b"save").unwrap();
+
+        assert!(!is_ready(&rt));
+        sync(&game, &rt).unwrap();
+        assert!(is_ready(&rt));
+
+        // Deleting the original game folder leaves the synced portable copy
+        // complete and verified by its manifest (#13).
+        fs::remove_dir_all(&game).unwrap();
+        assert!(is_ready(&rt));
+
+        // If a required game data file is deleted from the portable copy,
+        // is_ready rejects it instead of starting a broken copy.
+        fs::remove_file(rt.join("Common/course.sz")).unwrap();
+        assert!(!is_ready(&rt));
         fs::remove_dir_all(&rt).unwrap();
     }
 }

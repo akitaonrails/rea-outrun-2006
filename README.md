@@ -300,6 +300,10 @@ OutRun portable\
   2006`), so the whole tree can move to another PC or drive letter. A
   folder on another drive is kept as written. Relative folders, in the
   file and on the command line, are the launcher folder's.
+- Once the first run has copied your game into `data\OutRun2006`, the
+  portable folder is self-contained: you can move it to another PC or USB
+  drive (or uninstall the original game folder) and **Play** stays active
+  from `data\OutRun2006` without needing a second copy of the game.
 - The launcher's folder must be writable, and it can't be the game folder
   itself (its copy of the game would land inside the game): give it a
   folder of its own, with the game inside it or next to it.
@@ -332,10 +336,21 @@ OutRun portable\
 - **Steering wheels.** Many wheels work through OutRun2006Tweaks' own
   input (the default, `wheel = off`): pick the wheel in its F11 overlay.
   For DirectInput wheels that need a combined virtual wheel or have
-  separate USB pedals (such as a Logitech RS50 with Pro Racing Pedals),
+  separate USB pedals (such as a Thrustmaster T300RS with T3PA pedals or a
+  Logitech RS50 with Pro Racing Pedals),
   open the **Wheel** tab, switch **Wheel support** to **Auto** or **On**,
   verify steering and pedals in **Live check**, and run **Calibrate
-  pedals** if your rim has extra analog clutch paddles. If the game crashes
+  pedals** if your rim has extra analog clutch paddles. When **Wheel
+  support** is active, the launcher configures the runtime `OR2006C2C.exe`
+  for separate gas and brake axes across the full pedal travel and maps
+  shift paddles and face buttons for Thrustmaster, Logitech, and Fanatec
+  wheels. If your wheel's Windows driver control panel already limits
+  hardware rotation to `270` degrees, set **Steering lock** in the **Wheel**
+  tab to **Full** (`--wheel-lock full`) so `270`-degree scaling is not
+  applied twice (or leave the Windows driver at its full range, such as
+  `900` or `1080` degrees, and set **Steering lock** to `270` in the
+  launcher; note that DirectInput 8 force feedback can override a driver's
+  software spring end-stop while the game holds the wheel exclusively). If the game crashes
   or misbehaves with it on, start `OutRunLauncher --wheel on --wheel-log on`
   (or set `wheel_log = on` in `launcher.cfg`), and attach `rea_wheel.log`
   from the private copy (`%LOCALAPPDATA%\OutRunLauncher\OutRun2006`) to

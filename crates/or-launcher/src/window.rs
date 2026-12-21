@@ -217,12 +217,57 @@ pub fn check_game(folder: &str, bundled: Option<&[u8]>) -> Check {
 /// [`check_game`], resolving relative portable paths against `base`
 /// (`OutRunLauncher.exe`'s folder).
 pub fn check_game_in(folder: &str, base: &Path, bundled: Option<&[u8]>) -> Check {
+    check_game_with_portable_runtime(folder, base, bundled, None)
+}
+
+fn is_portable_home(launcher_dir: &Path, home: &Path) -> bool {
+    !launcher_dir.as_os_str().is_empty()
+        && (rea_launcher::paths::portable_dir(launcher_dir, config::PORTABLE_DATA).is_some()
+            || (!home.as_os_str().is_empty() && home == launcher_dir.join(config::PORTABLE_DATA)))
+}
+
+fn portable_runtime_dir(
+    launcher_dir: &Path,
+    home: &Path,
+    runtime_setting: Option<&Path>,
+) -> Option<PathBuf> {
+    if !is_portable_home(launcher_dir, home) {
+        return None;
+    }
+    Some(
+        runtime_setting
+            .map(|p| config::resolve_folder(p, launcher_dir))
+            .unwrap_or_else(|| home.join("OutRun2006")),
+    )
+}
+
+fn same_folder(a: &Path, b: &Path) -> bool {
+    rea_launcher::paths::relative_to(a, b).is_some_and(|rel| rel.as_os_str().is_empty())
+}
+
+/// [`check_game_in`], falling back to an already-populated portable copy in
+/// `portable_runtime` (`data\OutRun2006`) when the original game folder is
+/// unset or no longer present (#13).
+pub fn check_game_with_portable_runtime(
+    folder: &str,
+    base: &Path,
+    bundled: Option<&[u8]>,
+    portable_runtime: Option<&Path>,
+) -> Check {
     let folder = folder.trim();
     if folder.is_empty() {
+        if portable_runtime.is_some_and(crate::runtime::is_ready) {
+            return Check::Found(edition::PORTABLE_COPY.name);
+        }
         return Check::Empty;
     }
     let resolved = config::resolve_folder(Path::new(folder), base);
     let dir = resolved.as_path();
+    if (!dir.is_dir() || portable_runtime.is_some_and(|rt| same_folder(dir, rt)))
+        && portable_runtime.is_some_and(crate::runtime::is_ready)
+    {
+        return Check::Found(edition::PORTABLE_COPY.name);
+    }
     if !dir.is_dir() {
         return Check::Problem(format!(
             "No such folder. Choose the folder that holds {}.",
@@ -294,6 +339,7 @@ pub struct Window {
     error: Option<String>,
     bundled: Option<Vec<u8>>,
     launcher_dir: PathBuf,
+    portable_runtime: Option<PathBuf>,
     /// Sizes the window for this screen on the first frame.
     fit: Option<WindowFit>,
     /// What the last rumble test found.
@@ -343,8 +389,21 @@ impl Window {
             form.hd_folder = dir.display().to_string();
         }
         let launcher_dir = launcher_dir.unwrap_or_default();
+        let saved_runtime = config::Settings::parse_file(&text).0.runtime;
+        let portable_runtime = portable_runtime_dir(&launcher_dir, &home, saved_runtime.as_deref());
+        if portable_runtime.is_some()
+            && form.game.trim().is_empty()
+            && let Some(found) = config::discover_portable_game(&launcher_dir)
+        {
+            form.game = found.display().to_string();
+        }
         let bundled = std::fs::read(launcher_dir.join(tweaks::TWEAKS_DIR).join(edition::EXE)).ok();
-        let check = check_game_in(&form.game, &launcher_dir, bundled.as_deref());
+        let check = check_game_with_portable_runtime(
+            &form.game,
+            &launcher_dir,
+            bundled.as_deref(),
+            portable_runtime.as_deref(),
+        );
         let calibration = std::fs::read_to_string(path.with_file_name(dinput::FILE)).ok();
         let wheel = WheelTab::new(form.wheel.clone(), calibration.as_deref());
         Window {
@@ -364,6 +423,7 @@ impl Window {
             error: None,
             bundled,
             launcher_dir,
+            portable_runtime,
             fit,
             rumble_test: None,
             pad: PadNav::default(),
@@ -407,8 +467,12 @@ impl Window {
             return Vec::new();
         }
         let trimmed = self.form.game.trim();
-        let game = Path::new(trimmed);
-        let game = (!trimmed.is_empty() && game.is_dir()).then_some(game);
+        let resolved = (!trimmed.is_empty())
+            .then(|| config::resolve_folder(Path::new(trimmed), &self.launcher_dir));
+        let game = resolved
+            .as_deref()
+            .filter(|p| p.is_dir())
+            .or_else(|| self.portable_runtime.as_deref().filter(|p| p.is_dir()));
         let dx_dir = download::installed(&self.dx_pin, &directx::root(&self.home));
         directx::missing_required_dlls(game, dx_dir.as_deref(), &self.system_dirs)
     }
@@ -497,8 +561,12 @@ impl Window {
         }
         if self.form.game != self.checked {
             self.checked = self.form.game.clone();
-            self.check =
-                check_game_in(&self.form.game, &self.launcher_dir, self.bundled.as_deref());
+            self.check = check_game_with_portable_runtime(
+                &self.form.game,
+                &self.launcher_dir,
+                self.bundled.as_deref(),
+                self.portable_runtime.as_deref(),
+            );
         }
     }
 
@@ -1967,5 +2035,45 @@ mod tests {
         // mislabelling it as "Your own copy of the pack".
         ui.get_by_label("Remove");
         ui.get_by_label("Pack found. It's read from there; nothing is copied.");
+    }
+
+    #[test]
+    fn portable_mode_keeps_play_enabled_after_original_game_folder_is_deleted() {
+        let dirs = Dirs::new("portable-standalone");
+        let launcher_dir = dirs.root.join("launcher");
+        std::fs::write(launcher_dir.join("portable.txt"), b"").unwrap();
+        let portable_home = launcher_dir.join("data");
+        let portable_rt = portable_home.join("OutRun2006");
+        std::fs::create_dir_all(dirs.root.join("game/Common")).unwrap();
+        std::fs::write(dirs.root.join("game/Common/course.sz"), b"stage data").unwrap();
+
+        // First portable sync populates data\OutRun2006 and its .or-manifest.
+        crate::runtime::sync(&dirs.root.join("game"), &portable_rt).unwrap();
+        std::fs::write(portable_rt.join("d3dx9_29.dll"), b"dll").unwrap();
+
+        // The player deletes the original game folder (or carries the portable
+        // folder to another PC): Play stays enabled (#13).
+        std::fs::remove_dir_all(dirs.root.join("game")).unwrap();
+
+        let setup = Setup {
+            path: portable_home.join("launcher.cfg"),
+            saved: Some("game = ..\\game\n".to_string()),
+            home: portable_home,
+            launcher_dir: Some(launcher_dir),
+            system_dirs: Vec::new(),
+            linux: false,
+            wine: false,
+            screen: Some((1920, 1080)),
+        };
+        let mut ui = harness(Window::new(setup, Box::new(Fake::default()), None));
+        assert_eq!(
+            ui.state().check(),
+            &Check::Found(edition::PORTABLE_COPY.name)
+        );
+        assert!(ui.state().missing_directx().is_empty());
+        assert!(ui.state().ready(), "{:?}", ui.state().check());
+        play(&ui).click();
+        ui.run();
+        assert_eq!(ui.state().outcome().get(), Outcome::Play);
     }
 }

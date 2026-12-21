@@ -267,6 +267,52 @@ pub fn resolve_folder(path: &Path, base: &Path) -> PathBuf {
     rea_launcher::paths::normalize(&base.join(path))
 }
 
+/// Finds a game subfolder placed next to `OutRunLauncher.exe` in portable mode
+/// (such as `OutRun 2006\`), returning its name relative to `launcher_dir`.
+/// Skips the launcher's own support and `data\` folders (#13).
+pub fn discover_portable_game(launcher_dir: &Path) -> Option<PathBuf> {
+    const RESERVED: [&str; 6] = [
+        PORTABLE_DATA,
+        crate::tweaks::TWEAKS_DIR,
+        "vc",
+        "linux",
+        "soundtrack",
+        TEXTURES_PACK,
+    ];
+    const PREFERRED: [&str; 4] = [
+        "OutRun 2006",
+        "OutRun 2006 Coast 2 Coast",
+        "OutRun2006",
+        "game",
+    ];
+    if launcher_dir.as_os_str().is_empty() || !launcher_dir.is_dir() {
+        return None;
+    }
+    let mut dirs: Vec<(String, PathBuf)> = std::fs::read_dir(launcher_dir)
+        .ok()?
+        .filter_map(|e| e.ok())
+        .filter_map(|entry| {
+            let path = entry.path();
+            if !path.is_dir() {
+                return None;
+            }
+            let name = entry.file_name().to_str()?.to_string();
+            if RESERVED.iter().any(|r| r.eq_ignore_ascii_case(&name)) {
+                return None;
+            }
+            rea_launcher::paths::find_ignoring_case(&path, crate::edition::EXE)?;
+            Some((name, path))
+        })
+        .collect();
+    dirs.sort_by_key(|(a, _)| a.to_ascii_lowercase());
+    for want in PREFERRED {
+        if let Some((name, _)) = dirs.iter().find(|(n, _)| n.eq_ignore_ascii_case(want)) {
+            return Some(PathBuf::from(name));
+        }
+    }
+    dirs.into_iter().next().map(|(name, _)| PathBuf::from(name))
+}
+
 /// `text` with its absolute folders (`game`, `runtime`, `saves`,
 /// `hd_textures_folder`) written relative to `base`, the launcher's folder
 /// in portable mode, where `paths::relative_to` gives one (not across
@@ -1827,6 +1873,26 @@ mod tests {
         assert!(text.starts_with("game = D:\\Jogos\\Corrida "));
         // Anything else is an error, not "no file".
         assert!(read_file(&dir).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn discover_portable_game_finds_sibling_install_and_skips_launcher_folders() {
+        let dir = std::env::temp_dir().join(format!("or-portable-disc-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        for sub in ["data/OutRun2006", "tweaks", "vc", "linux", "soundtrack"] {
+            std::fs::create_dir_all(dir.join(sub)).unwrap();
+        }
+        std::fs::write(dir.join("tweaks/OR2006C2C.exe"), b"tweaks").unwrap();
+        std::fs::write(dir.join("data/OutRun2006/OR2006C2C.exe"), b"copy").unwrap();
+        assert_eq!(discover_portable_game(&dir), None);
+
+        std::fs::create_dir_all(dir.join("OutRun 2006")).unwrap();
+        std::fs::write(dir.join("OutRun 2006/or2006c2c.exe"), b"game").unwrap();
+        assert_eq!(
+            discover_portable_game(&dir),
+            Some(PathBuf::from("OutRun 2006"))
+        );
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

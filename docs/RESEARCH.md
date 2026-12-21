@@ -18,6 +18,7 @@ page, the projects' own repositories, ProtonDB/WineHQ for Linux.
 | SpecialK `d3d9.dll` (shipped by some repacks) | General D3D tweaks | GPL-3.0 | yes | **Not used**: it loads before the real D3D9 and fights Tweaks/DXVK; the runtime copy never takes the game folder's `d3d9.dll` |
 | OutRun2006Tweaks Deep Lake Skybox Fix 1.0 ([OutRun2006Tweaks#153](https://github.com/emoose/OutRun2006Tweaks/issues/153)) | Restores the lower half of Deep Lake's skybox mesh (`Stage/LAKE/obj_course_obj_sky_lake_pmt.sz`), missing from the 2006 PC port | none (converted Sega Xbox model asset) | no | **Not bundled**: contains a Sega binary model asset without redistribution permission (`STANDARDS.md`) |
 | Community online server (clarissa.port0.org) | Online play after SEGA's servers closed | — | yes | **Configured** through Tweaks' `DemonwareServerOverride` (Tweaks' default) |
+| Virtual DirectInput wheel bindings & separate-pedal range fix (`crates/or-launcher/src/wheel.rs`) | `OR2006C2C.exe` (`68ceb386…`) defaults its DirectInput controller to combined Gas/Brake on `lZ`, Menu Up/Down on `lY`, dead negative half-range on separate pedals (`0x402dbf`, `0x402dfb`), and Xbox button indices `0`/`1` on Confirm/Cancel (shift paddles on Thrustmaster and Fanatec wheels) | MIT OR Apache-2.0 | yes | **Our own patch** on the runtime copy of `OR2006C2C.exe` when `wheel` is active (#14; drafted as O3 in `docs/CONTRIBUTIONS.md`) |
 
 ## Known `OR2006C2C.exe` builds
 
@@ -103,8 +104,20 @@ about 60 ms.
 
 ## What we built ourselves
 
-Nothing that patches the game: the launcher only arranges and configures
-the projects above. Our own findings so far are Wine/Proton settings:
+Almost everything in the game comes from the community projects above; our
+own additions are Wine/Proton configuration and a targeted runtime patch on
+`OR2006C2C.exe` (`68ceb386…`) when the virtual DirectInput wheel layer is
+active:
+
+- When `wheel` (`rea_dinput.dll`) is active (`UseNewInput = false`),
+  `OR2006C2C.exe` (`68ceb386…`) otherwise defaults its DirectInput axes to
+  `[8, 8, 2, 0, 4, 1, 3]` (separate Gas/Brake off, combined Gas/Brake on
+  `lZ`, Menu Up/Down on `lY`), drops negative `-32768..0` values in its
+  separate-pedal scaling (`0x402dbf` and `0x402dfb`), and maps Confirm/Cancel
+  to DirectInput buttons `0` and `1` (the shift paddles on Thrustmaster and
+  Fanatec wheels). `crates/or-launcher/src/wheel.rs` patches those six sites
+  on the runtime copy of `OR2006C2C.exe` before importing `rea_dinput.dll`
+  (issue #14; drafted for PCGamingWiki in `docs/CONTRIBUTIONS.md`, O3).
 
 - Under Wine/Proton, Tweaks' default `InputBackend = 0`
   (Windows.Gaming.Input) leaves the d-pad dead in menus; XInput (3) works.

@@ -153,6 +153,14 @@ pub const DATA_ONLY: Edition = Edition {
     patched: false,
 };
 
+/// A previously synced portable copy (`data\OutRun2006` beside
+/// `OutRunLauncher.exe`), playable without keeping the original game folder
+/// attached (#13).
+pub const PORTABLE_COPY: Edition = Edition {
+    name: "OutRun 2006 (portable copy in data\\OutRun2006)",
+    patched: true,
+};
+
 /// A folder the launcher doesn't recognise: its EXE's SHA-256 and the
 /// first data file that differs from the 2006 release.
 #[derive(Debug, Clone, PartialEq, Eq)]

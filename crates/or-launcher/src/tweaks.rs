@@ -67,6 +67,16 @@ fn freshen(from: &Path, to: &Path) -> Result<bool, String> {
     Ok(true)
 }
 
+/// Writes `bytes` to `to` (a whole-file swap) only when `to` does not already
+/// hold `bytes`. Returns true when a write happened.
+fn freshen_bytes(bytes: &[u8], to: &Path) -> Result<bool, String> {
+    if fs::read(to).ok().as_deref() == Some(bytes) {
+        return Ok(false);
+    }
+    fsx::install(to, bytes).map_err(|e| format!("cannot write {}: {e}", to.display()))?;
+    Ok(true)
+}
+
 /// A base INI we can build on: the sections our keys live in.
 fn usable_base(text: &str) -> bool {
     ["[Performance]", "[Controls]", "[Graphics]", "[CDTracks]"]
@@ -101,6 +111,36 @@ pub fn install_with_wheel(
     wheel_shown: bool,
     log: &mut dyn FnMut(&str),
 ) -> Result<(), String> {
+    install_for_wheel(
+        game,
+        runtime,
+        launcher_dir,
+        linux,
+        settings,
+        crate::wheel::Start {
+            shown: wheel_shown,
+            model: None,
+        },
+        "",
+        log,
+    )
+}
+
+/// Like [`install_with_wheel`], also patching `OR2006C2C.exe`'s DirectInput
+/// axes, full-range separate pedal scaling, and model-aware button bindings
+/// (`wheel.model` + `calibration`) when `wheel.shown` is `true` (#14).
+#[allow(clippy::too_many_arguments)]
+pub fn install_for_wheel(
+    game: &Path,
+    runtime: &Path,
+    launcher_dir: &Path,
+    linux: bool,
+    settings: &Settings,
+    wheel: crate::wheel::Start,
+    calibration: &str,
+    log: &mut dyn FnMut(&str),
+) -> Result<(), String> {
+    let wheel_shown = wheel.shown;
     let tweaks = launcher_dir.join(TWEAKS_DIR);
     for name in ["dinput8.dll", "OR2006C2C.exe"] {
         let source = tweaks.join(name);
@@ -110,29 +150,47 @@ pub fn install_with_wheel(
                 source.display()
             ));
         }
-        if freshen(&source, &runtime.join(name))? {
+        if name == "dinput8.dll" && freshen(&source, &runtime.join(name))? {
             log(&format!("tweaks: {name} installed"));
         }
     }
+    let clean_exe_src = tweaks.join("OR2006C2C.exe");
     let wheel_dll_src = tweaks.join(crate::wheel::DLL);
     if wheel_shown && wheel_dll_src.is_file() {
         if freshen(&wheel_dll_src, &runtime.join(crate::wheel::DLL))? {
             log(&format!("wheel: {} installed", crate::wheel::DLL));
         }
-        let exe_path = runtime.join("OR2006C2C.exe");
-        let bytes =
-            fs::read(&exe_path).map_err(|e| format!("cannot read {}: {e}", exe_path.display()))?;
-        let patched = rea_dinput::import_into(&bytes)
+        let clean_bytes = fs::read(&clean_exe_src)
+            .map_err(|e| format!("cannot read {}: {e}", clean_exe_src.display()))?;
+        let base_bytes = match crate::wheel::patch_tweaks_exe(
+            &clean_bytes,
+            wheel.model,
+            calibration,
+        )? {
+            Some(patched) => patched,
+            None => {
+                log(
+                    "warning: tweaks/OR2006C2C.exe is not build 68ceb386; wheel binding patch skipped",
+                );
+                clean_bytes
+            }
+        };
+        let imported = rea_dinput::import_into(&base_bytes)
             .map_err(|e| format!("OR2006C2C.exe can't import {} ({e})", crate::wheel::DLL))?;
-        fsx::install(&exe_path, patched)
-            .map_err(|e| format!("cannot write {}: {e}", exe_path.display()))?;
-        log(&format!(
-            "wheel: OR2006C2C.exe imports {}",
-            crate::wheel::DLL
-        ));
-    } else if !wheel_shown {
-        let _ = fs::remove_file(runtime.join(crate::wheel::DLL));
-        let _ = fs::remove_file(runtime.join(rea_launcher::wheel::dinput::FILE));
+        if freshen_bytes(&imported, &runtime.join("OR2006C2C.exe"))? {
+            log(&format!(
+                "wheel: OR2006C2C.exe configured and imports {}",
+                crate::wheel::DLL
+            ));
+        }
+    } else {
+        if freshen(&clean_exe_src, &runtime.join("OR2006C2C.exe"))? {
+            log("tweaks: OR2006C2C.exe installed");
+        }
+        if !wheel_shown {
+            let _ = fs::remove_file(runtime.join(crate::wheel::DLL));
+            let _ = fs::remove_file(runtime.join(rea_launcher::wheel::dinput::FILE));
+        }
     }
     let lods = tweaks.join("OutRun2006Tweaks.lods.ini");
     if lods.is_file() {

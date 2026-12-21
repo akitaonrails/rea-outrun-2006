@@ -25,6 +25,29 @@ What was checked by running the game, newest first. Paths use
 - The HD pack drawn in a race (the download and unpack were checked).
 - `DX/FOG = 1` versus 0 (a side-by-side wasn't captured).
 
+## 2026-12-21: issues #13 and #14, standalone portable copy and DirectInput wheel bindings
+
+- **Issue #14 (Thrustmaster T300RS + T3PA pedals on Windows 10):** disassembly
+  of `OR2006C2C.exe` (`68ceb386…`) confirmed why pedals acted as a split
+  combined axis and rim face buttons did not confirm or cancel in menus when
+  `rea_dinput.dll` (`UseNewInput = false`) was active. `0x402640` and
+  `0x404050` defaulted the 7 DirectInput axis slots to `[8, 8, 2, 0, 4, 1, 3]`
+  (separate Gas/Brake off, combined Gas/Brake on `lZ` where `"rea wheel"`
+  exposes Throttle `-32768..+32767`, and Menu Up/Down on `lY`), `0x402dbf` and
+  `0x402dfb` computed `(eax * 255) / 32767` on signed `-32768..+32767` pedal
+  readings (leaving `-32768..+3855` dead), `0x738b48` mapped Confirm/Cancel to
+  buttons `0` and `1` (the T300RS shift paddles), and `0x404156` reloaded stale
+  `License.dat` records that had cached `axes[5] == 1`. `wheel::patch_tweaks_exe`
+  now patches all six sites on the runtime copy of `OR2006C2C.exe` before
+  `rea_dinput::import_into`, using `rea-launcher-sdk v0.18.1`'s
+  `WheelButtons::THRUSTMASTER` and multi-hat POV fallback. Pending confirmation
+  on native Windows with a physical T300RS.
+- **Issue #13 (standalone portable copy after deleting original game folder):**
+  verified by host `egui_kittest` (`window::tests`) and headless Wine
+  integration test (`tests/portable.rs`) that once `data\OutRun2006` holds a
+  completed `.or-manifest` and its synced game data files, **Play** and
+  `--check` stay ready even after the original game folder is removed.
+
 ## 2026-12-14 — OutRun2006Tweaks 1c0eb02f, real game, headless (agent)
 
 Setup: the `gaming` distrobox (Wine 11.23, gamescope 3.17.0, NVIDIA RTX),
