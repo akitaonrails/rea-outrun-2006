@@ -14,6 +14,7 @@ pub mod plan;
 pub mod runtime;
 pub mod soundtrack;
 pub mod sources;
+pub mod swarm;
 pub mod tweaks;
 pub mod wheel;
 pub mod window;

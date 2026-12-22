@@ -20,10 +20,11 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd -P)
 PIN=$ROOT/packaging/hd-pack.txt
 OUT=$ROOT/packaging/hd-pack.torrent
 
-# The open trackers the pin carries. DHT alone finds peers, but two or
-# three trackers make a small swarm meet faster. udp:// or http:// only:
-# the engine is built without TLS.
-TRACKERS="udp://tracker.opentrackr.org:1337/announce udp://open.tracker.cl:443/announce"
+# The open trackers the pin carries, from the one list every pin shares
+# (packaging/swarm-trackers.txt). DHT alone finds peers, but the trackers
+# make a small swarm meet faster. udp:// or http:// only: the engine is
+# built without TLS.
+TRACKERS=$(grep -v '^#' "$ROOT/packaging/swarm-trackers.txt" | grep -v '^$' | tr '\n' ' ')
 
 line=$(grep -v '^#' "$PIN" | grep -v '^$' | head -n 1)
 url=$(echo "$line" | awk '{print $1}')

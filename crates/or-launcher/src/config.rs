@@ -568,8 +568,8 @@ pub const OPTIONS: &[OptionSpec] = &[
     OptionSpec::new(
         "seed",
         Kind::Toggle,
-        "Share the HD pack",
-        "While the launcher or the game runs, players who can't reach the pack's site get it from you instead (BitTorrent). Only the installed, verified pack is ever shared.",
+        "Share with other players",
+        "While the launcher or the game runs, other players get from you what the sites no longer give: the game (only a copy whose build the launcher recognises), the Tweaks files and the HD pack — over BitTorrent.",
     )
     .with_example("off"),
     OptionSpec::new(

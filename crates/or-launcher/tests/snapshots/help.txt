@@ -21,7 +21,7 @@ OutRunLauncher [options]
   --scaler nearest|pixel|fsr|linear           Scaler (Linux helper)
   --hd-textures on|off                        Use the HD texture pack
   --hd-textures-folder <folder>               Pack folder
-  --seed on|off                               Share the HD pack
+  --seed on|off                               Share with other players
   --deadzone <0-50>                           Deadzone
   --vibration off|on|swapped|merged           Rumble
   --vibration-strength <0-10>                 Strength

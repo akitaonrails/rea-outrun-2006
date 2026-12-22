@@ -39,7 +39,7 @@ use rea_launcher_ui::window::{Layout, WindowFit};
 
 use crate::config::{self, Backend, Feedback, Vsync, option};
 use crate::form::{self, Form, Look};
-use crate::{directx, edition, hdpack, tweaks};
+use crate::{directx, edition, hdpack, swarm, tweaks};
 
 // Rosso, Modena yellow and black: the colours of OutRun's car.
 const fn rgb(hex: u32) -> Color32 {
@@ -377,9 +377,13 @@ pub struct Window {
     /// carries `hd-pack.torrent`, and then the row also offers fetching
     /// from other players.
     hd_torrent: Option<rea_launcher_torrent::Torrent>,
-    /// The `seed` setting running: the installed pack shared while this
-    /// window is open.
-    seeding: Option<hdpack::Seeding>,
+    /// The `seed` setting running: whatever this launcher may announce
+    /// (the identified game, the Tweaks files, the HD pack), shared while
+    /// this window is open.
+    seeding: Option<swarm::Seeding>,
+    /// The package carries at least one swarm pin: the sharing toggle has
+    /// something to offer.
+    swarm_pins: bool,
     dx_pin: Pin,
     dx_job: Option<Arc<Job>>,
     dx_rate: Rate,
@@ -433,6 +437,9 @@ impl Window {
         // carries one (then the HD pack has a second source: other
         // players).
         let hd_torrent = hdpack::torrent(&launcher_dir);
+        let swarm_pins = swarm::PAYLOADS
+            .iter()
+            .any(|payload| swarm::torrent(&launcher_dir, payload.torrent).is_some());
         Window {
             checked: form.game.clone(),
             check,
@@ -465,6 +472,7 @@ impl Window {
             hd_peers: Arc::new(std::sync::Mutex::new(0)),
             hd_torrent,
             seeding: None,
+            swarm_pins,
             dx_pin: directx::pin(),
             dx_job: None,
             dx_rate: Rate::default(),
@@ -1013,12 +1021,12 @@ impl Window {
         // it shares — drawn like every option row (label, its one-line
         // description, and the disabled reason or live status a pad
         // player can't hover).
-        let share_off = if self.hd_torrent.is_none() {
-            Some("This copy has no sharing file for the pack.")
+        let share_off = if !self.swarm_pins {
+            Some("This copy of the launcher has no sharing files.")
         } else if running {
             Some("Wait for the download to finish.")
-        } else if downloaded.is_none() {
-            Some("The HD pack is not installed yet.")
+        } else if self.shareable().is_none() {
+            Some("Nothing to share yet: install the game, the Tweaks files or the HD pack.")
         } else {
             None
         };
@@ -1212,13 +1220,13 @@ impl Window {
         }
     }
 
-    /// Reconciles the `seed` setting with the running engine: on starts
-    /// sharing the installed pack, off stops it, and a failure keeps the
-    /// toggle's reason where the player can read it.
+    /// Reconciles the `seed` setting with the running engine: on shares
+    /// everything the launcher may announce (the identified game, the
+    /// package's Tweaks files, the installed HD pack), off stops it, and a
+    /// failure keeps the reason where the player can read it.
     fn poll_seeding(&mut self) {
-        let want = self.form.seed
-            && self.hd_torrent.is_some()
-            && download::installed(&self.pin, &hdpack::root(&self.home)).is_some();
+        let folders = self.shareable();
+        let want = self.form.seed && self.swarm_pins && folders.is_some();
         if want == self.seeding.is_some() {
             return;
         }
@@ -1226,20 +1234,32 @@ impl Window {
             self.seeding = None;
             return;
         }
-        match self
-            .hd_torrent
-            .as_ref()
-            .map(|t| hdpack::Seeding::start(t, &hdpack::root(&self.home)))
-        {
-            Some(Ok(seeding)) => self.seeding = Some(seeding),
-            Some(Err(reason)) => {
+        match swarm::Seeding::start(&self.launcher_dir, &folders.unwrap_or_default()) {
+            Ok(seeding) => self.seeding = Some(seeding),
+            Err(reason) => {
                 // The toggle stays as saved; the row says why it is not
                 // running rather than flipping itself.
                 self.form.seed = false;
                 self.hd_result = Some((reason, ERROR));
             }
-            None => {}
         }
+    }
+
+    /// Where each payload's bytes are, for the sharing the toggle offers:
+    /// the game only when its build is known (an unknown copy's pieces
+    /// would fail everyone's check), the package's Tweaks files, and the
+    /// installed, marker-verified HD pack.
+    fn shareable(&self) -> Option<swarm::Folders> {
+        let game = matches!(self.check, Check::Found(_))
+            .then(|| config::resolve_folder(Path::new(self.form.game.trim()), &self.launcher_dir));
+        let tweaks = self.launcher_dir.join(tweaks::TWEAKS_DIR);
+        let tweaks = tweaks.is_dir().then_some(tweaks);
+        let pack = download::installed(&self.pin, &hdpack::root(&self.home));
+        (game.is_some() || tweaks.is_some() || pack.is_some()).then_some(swarm::Folders {
+            game,
+            tweaks,
+            pack,
+        })
     }
 
     /// Picks up how a finished download ended: done switches the pack on;
@@ -2025,16 +2045,14 @@ mod tests {
             ui.query_by_role_and_label(egui::Role::Button, "Download")
                 .is_some()
         );
-        // The sharing row is there and disabled until the pack is
-        // installed; the reason is painted under the toggle (the
-        // family's toggle pattern), the description names what it does.
-        let share = ui.get_by_role_and_label(egui::Role::Switch, "Share the HD pack");
-        assert!(testing::disabled(&share));
+        // The sharing row covers everything the launcher may announce:
+        // with the Tweaks files in the package it is already usable, and
+        // its description names the three payloads.
+        let share = ui.get_by_role_and_label(egui::Role::Switch, "Share with other players");
+        assert!(!testing::disabled(&share));
         assert_eq!(
             testing::description(&share).as_deref(),
-            Some(
-                "While the launcher or the game runs, players who can't reach the pack's site get it from you instead (BitTorrent). Only the installed, verified pack is ever shared."
-            )
+            Some(option("seed").description)
         );
         ui.get_by_role_and_label(egui::Role::Button, "From other players")
             .click();
@@ -2108,7 +2126,7 @@ mod tests {
             None,
         ));
         show(&mut ui, Tab::HdPack);
-        let share = ui.get_by_role_and_label(egui::Role::Switch, "Share the HD pack");
+        let share = ui.get_by_role_and_label(egui::Role::Switch, "Share with other players");
         assert!(!testing::disabled(&share), "the pack is installed");
         share.click();
         ui.run();

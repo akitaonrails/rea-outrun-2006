@@ -10,16 +10,19 @@ What was checked by running the game, newest first. Paths use
   itself before release.
 - `--get-game` printed the sources (host test); not yet run from a
   terminal under Wine.
-- The shipped `hd-pack.torrent` (infohash
-  `3b594c799dde91b5ff8db195355f8c401844560d`) was built from the pinned
-  `v0.26.09a` zip; a test keeps it consistent with the HTTPS pin (name,
-  size = unpacked + marker, `udp://` trackers).
+- The three pins (`game.torrent` `528224fc…` 1.1 GB, `tweaks.torrent`
+  `aa2f4f25…` 8 MB, `hd-pack.torrent` `3b594c79…` 3.2 GB) were built
+  from the owner's own copies (`packaging/update-swarm-torrents.sh`,
+  `packaging/update-hd-pack-torrent.sh`), and tests keep them consistent
+  (the pack with its HTTPS pin, the game with the known-editions table,
+  the same `udp://` trackers).
 - A peer fetch of the HD pack was proven end to end on loopback with two
   engines (host and under Wine, i686); a real fetch from another player
   over DHT and the open trackers is the first live check.
-- Seeding while the game runs (`seed = on`) and `rea-seed.exe` headless:
-  the engine starts and stops with the run (tests); a real session
-  seeding to a real player is pending the first live peer.
+- Sharing all three while the game runs (`seed = on`) and
+  `rea-seed.exe` headless: the engine starts and stops with the run
+  (tests); a real session seeding to another player over the internet is
+  pending the first live peer (docs/SWARM.md).
 - The two new window rows (the Get-the-game links on the Play tab, the
   From other players button and Share the HD pack row on the HD Pack
   tab) are not in the README screenshots, which a standing note already

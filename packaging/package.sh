@@ -82,14 +82,15 @@ for dll in msvcp140 vcruntime140 vcomp140; do
   mv "$WORK/vcdll/$dll.dll_x86" "$OUT/vc/$dll.dll"
 done
 
-# The HD pack's swarm pin and the headless seeder, together or not at all
-# (docs/HD_TEXTURES.md): the .torrent is committed metadata — piece
-# hashes, no pack bytes — and rea-seed is the same engine without a
-# window, for the machines that stay on. Until the owner records the
-# sharing decision and runs packaging/update-hd-pack-torrent.sh, neither
-# ships and the window keeps the single Download button.
+# The swarm's pins and the headless seeder, together (docs/SWARM.md): the
+# .torrent files are metadata — piece hashes, no payload bytes — for what
+# the owner decision of 2026-12-22 makes shareable player-to-player (the
+# game, the Tweaks files, the HD pack). rea-seed is the same engine
+# without a window, for the machines that stay on.
 if [ -f "$ROOT/packaging/hd-pack.torrent" ]; then
-  cp "$ROOT/packaging/hd-pack.torrent" "$OUT/hd-pack.torrent"
+  for torrent in game tweaks hd-pack; do
+    cp "$ROOT/packaging/$torrent.torrent" "$OUT/$torrent.torrent"
+  done
   SEED=$ROOT/target/i686-pc-windows-gnu/release/rea-seed.exe
   if [ -f "$SEED" ]; then
     cp "$SEED" "$OUT/rea-seed.exe"

@@ -179,8 +179,9 @@ project). **Download** fetches it from the pack's own GitHub release
 **Download** later carries on from where it stopped. Beside it,
 **From other players** gets the same verified pack over BitTorrent from
 players who already have it — including this launcher's own players —
-for the day the site is gone. **Share the HD pack** sends it to other
-players while the window is open or the game runs, and stops with it.
+for the day the site is gone. **Share with other players** sends what you have — the game, the Tweaks
+files and the pack — to other players while the window is open or the
+game runs, and stops with it.
 The launcher checks the download and the free space, unpacks it (3.2 GB)
 and switches it on; **Remove** deletes it. Or choose a copy you already
 unzipped. Details: [docs/HD_TEXTURES.md](docs/HD_TEXTURES.md).
@@ -421,6 +422,12 @@ OutRun portable\
   experimental by OutRun2006Tweaks), impulse triggers, and input APIs
   other than XInput and WGI. [docs/RUNTIME_NOTES.md](docs/RUNTIME_NOTES.md)
   keeps the list.
+- **Sharing** ([docs/SWARM.md](docs/SWARM.md)) is opt-in and only ever
+  sends what the launcher identified: a copy whose `OR2006C2C.exe` build
+  it knows, the package's Tweaks files, and the installed HD pack. Two
+  players behind the same kind of strict NAT may need one of them to
+  forward port 42600 before they can find each other; the swarm's first
+  live cross-internet check is still pending.
 
 ## Uninstall
 

@@ -35,7 +35,7 @@ mod app {
     use or_launcher::config::{self, Settings};
     use or_launcher::instance;
     use or_launcher::window::{self, Outcome};
-    use or_launcher::{directx, edition, form, hdpack, runtime, sources, tweaks};
+    use or_launcher::{directx, edition, form, hdpack, runtime, sources, swarm, tweaks};
     use rea_launcher::log::Log;
     use rea_launcher::{fsx, paths};
     use rea_launcher_win32::gpu::{self, Glx};
@@ -130,6 +130,20 @@ mod app {
         match portable {
             Some(path) if path.is_file() => path,
             _ => home().join(config::FILE_NAME),
+        }
+    }
+
+    /// Where each payload's bytes are, for sharing while the game runs:
+    /// the game only for a known edition (`None` for a portable copy with
+    /// no source folder), the package's Tweaks files, the installed pack.
+    fn shareable(game: Option<&Path>) -> swarm::Folders {
+        let tweaks = launcher_dir()
+            .map(|dir| dir.join(tweaks::TWEAKS_DIR))
+            .filter(|dir| dir.is_dir());
+        swarm::Folders {
+            game: game.map(Path::to_path_buf),
+            tweaks,
+            pack: hdpack::installed(&home()),
         }
     }
 
@@ -884,28 +898,30 @@ mod app {
                 command.env("SDL_JOYSTICK_HIDAPI", "0");
             }
         }
-        // The `seed` setting: while the game runs (often for hours), the
-        // installed pack is shared with the players whose site is gone.
-        // Dropped below, before the saves are written back: nothing
-        // outlives the game run. A sharing that cannot start (no pack
-        // installed, no engine) is a log line, not a failed game run.
+        // The `seed` setting: while the game runs (often for hours), every
+        // payload the launcher may announce is shared with the players
+        // whose sites are gone. Dropped below, before the saves are
+        // written back: nothing outlives the game run. A sharing that
+        // cannot start is a log line, not a failed game run.
         let seeding = (settings.seed.unwrap_or(false))
             .then(|| {
-                hdpack::torrent(&launcher_dir().unwrap_or_default())
-                    .map(|torrent| hdpack::Seeding::start(&torrent, &hdpack::root(&home())))
+                swarm::Seeding::start(
+                    &launcher_dir().unwrap_or_default(),
+                    &shareable((!standalone_portable).then_some(game.as_path())),
+                )
             })
-            .flatten()
             .and_then(|started| match started {
                 Ok(seeding) => {
-                    let status = seeding
-                        .status()
-                        .map(|s| s.text())
-                        .unwrap_or_else(|| "sharing".into());
-                    log_line(&format!("hd pack: {status} while the game runs"));
+                    if let Some(sharing) = seeding.status() {
+                        log_line(&format!("sharing: {}", sharing.text()));
+                        for (key, line) in &sharing.each {
+                            log_line(&format!("sharing {key}: {line}"));
+                        }
+                    }
                     Some(seeding)
                 }
                 Err(reason) => {
-                    log_line(&format!("hd pack: sharing not started: {reason}"));
+                    log_line(&format!("sharing not started: {reason}"));
                     None
                 }
             });

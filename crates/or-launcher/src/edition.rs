@@ -81,6 +81,17 @@ pub fn identify(bytes: &[u8]) -> Result<Edition, [u8; 32]> {
     identify::identify(bytes, &EDITIONS).copied()
 }
 
+/// Whether `hex` (64 hex digits) is one of the EXE builds this launcher
+/// knows — the only builds it may announce on the swarm
+/// (`crate::swarm`; the pin's edition is recorded in
+/// `packaging/game-swarm.txt`).
+pub fn is_known_sha256(hex: &str) -> bool {
+    let Some(digest) = identify::parse_hex32(hex) else {
+        return false;
+    };
+    EDITIONS.iter().any(|known| known.sha256 == digest)
+}
+
 /// Like `identify`, also recognising `bundled`: the replacement EXE that
 /// ships with the launcher, which may be a newer Tweaks build than the
 /// table knows.

@@ -1,0 +1,16 @@
+# The game's swarm payload (packaging/game.torrent), for the launcher and
+# its tests (owner decision 2026-12-22, AGENTS.md: the game is shared
+# player-to-player).
+#
+# Built by packaging/update-swarm-torrents.sh from the installed folder of
+# one of the known editions (crates/or-launcher/src/edition.rs) — only a
+# build the launcher recognises is ever announced, because any other
+# copy's pieces would fail every other player's check. The .torrent is
+# metadata only: file names, sizes and piece hashes, never game bytes.
+#
+# Rebuild only for a new payload version: this infohash is the swarm's
+# identity for this edition.
+edition-sha256=68ceb386829066f8455b9d027320af962584321f3e2e8a79c72841495a6134c3
+edition=OutRun 2006 + OutRun2006Tweaks EXE
+infohash=528224fca7d2773eb4384608e0395cd00b362111
+size=1111053244

@@ -22,7 +22,10 @@ soundtrack/xdelta3.exe
 vc/msvcp140.dll
 vc/vcruntime140.dll
 vc/vcomp140.dll
-# The swarm (docs/HD_TEXTURES.md): shipped together, only after the owner
-# records the sharing decision. hd-pack.torrent is metadata only.
+# The swarm (docs/SWARM.md): shipped together.
+#   game.torrent / tweaks.torrent / hd-pack.torrent are metadata only —
+#   file names, sizes and piece hashes, never payload bytes.
+game.torrent
+tweaks.torrent
 hd-pack.torrent
 rea-seed.exe

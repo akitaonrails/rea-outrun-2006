@@ -27,18 +27,23 @@ This file holds only what is specific to OutRun.
 
 ## Owner decisions
 
-- **2026-12-22: the HD texture pack is shared player-to-player
-  (recorded).** The pack is licence-less, so "never bundled or mirrored"
-  still holds for its bytes — but the launcher ships its torrent
-  *metadata* (`packaging/hd-pack.torrent`, no pack bytes) and offers
-  "From other players" plus the `seed` setting, so players who can't
-  reach the pack's single GitHub release fetch the same hash-verified
-  pack from each other. Only a marker-verified, installed pack is ever
-  announced. `THIRD_PARTY.md` and `docs/RESEARCH.md` record it too; the
-  trackers pinned in `packaging/update-hd-pack-torrent.sh` and the
-  curated game sources (`crates/or-launcher/src/sources.rs`, shown by
-  the window and `--get-game`) are the owner's to review before a
-  release.
+- **2026-12-22: the game, the Tweaks files and the HD pack are shared
+  player-to-player (recorded; overrides the "never distributed" reading
+  of the SDK STANDARDS for this launcher).** The owner's instruction: when
+  the launcher starts without the game, the Tweaks files or the HD pack,
+  it must offer easy ways to get them (the game through curated
+  third-party sites, the files from the launcher itself), and once they
+  are there the embedded BitTorrent client must share all three with
+  other players. Concretely: the repository and the package carry only
+  `.torrent` **metadata** (file names, sizes, piece hashes — never game
+  data, never the Tweaks binary, never pack bytes); the bytes travel
+  between players at run time; and the launcher announces only payloads
+  it has identified — a game build in `edition.rs`'s table, the package's
+  own `tweaks\` files, a marker-verified HD pack. Discovery is DHT + the
+  open trackers in `packaging/swarm-trackers.txt` + peer exchange + UPnP
+  on the fixed port 42600. `docs/SWARM.md` has the full picture;
+  `THIRD_PARTY.md` and `docs/RESEARCH.md` record it too. The playbook's
+  "game data on the swarm is a recorded owner decision" is this line.
 - **2026-11-02: OutRun2006Tweaks' DRM-free replacement EXE is approved.**
   The 2006 `OR2006C2C.exe` is wrapped in disc DRM; the launcher drops the
   maintained community mod's replacement EXE into its private copy

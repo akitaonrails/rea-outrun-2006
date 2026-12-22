@@ -44,7 +44,9 @@ by SHA-256. Add a row (and a pin) before bundling anything new.
 | `soundtrack/` | xdelta3 3.1.0 (i686), shipped in the Soundtrack Fix as `xdelta3-3.1.0-i686.exe`, renamed `xdelta3.exe` | GPL-2.0 | https://github.com/jmacd/xdelta-gpl |
 | `linux/` | DXVK 3.1.1, 32-bit `d3d9.dll` (used under Wine and Proton only) | zlib (mirrored in this repository's `thirdparty` release) | `packaging/dxvk.txt`, https://github.com/doitsujin/dxvk |
 | `vc/` | Microsoft Visual C++ 2015–2022 runtime 14.44.35211.0 (x86): `msvcp140.dll`, `vcruntime140.dll`, `vcomp140.dll`, deployed app-local | Microsoft Visual Studio Distributable Code (the redistributable package; mirrored in the `thirdparty` release) | `packaging/vcredist.txt`, https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist |
-| `hd-pack.torrent` | The HD pack's swarm pin: file names, sizes and piece hashes — metadata only, no pack bytes. Built by `packaging/update-hd-pack-torrent.sh` from the pinned release (`docs/HD_TEXTURES.md`) | ours (MIT OR Apache-2.0); describes Envido32's licence-less pack, shared player-to-player by the owner decision of 2026-12-22 below | `packaging/hd-pack.txt` (the payload's HTTPS pin) |
+| `game.torrent` | The game's swarm pin: file names, sizes and piece hashes — metadata only, no game bytes. Built by `packaging/update-swarm-torrents.sh` from an installed copy of a known edition (`docs/SWARM.md`) | ours (MIT OR Apache-2.0); describes SEGA's game, shared player-to-player by the owner decision of 2026-12-22 | `packaging/game-swarm.txt` |
+| `tweaks.torrent` | The Tweaks files' swarm pin: the package's `tweaks\` folder, metadata only. Built by `packaging/update-swarm-torrents.sh` from the pinned release | ours (MIT OR Apache-2.0); the files themselves carry OutRun2006Tweaks' GPL-3.0 and SEGA's game | `packaging/tweaks.txt` |
+| `hd-pack.torrent` | The HD pack's swarm pin: file names, sizes and piece hashes — metadata only, no pack bytes. Built by `packaging/update-hd-pack-torrent.sh` from the pinned release | ours (MIT OR Apache-2.0); describes Envido32's licence-less pack, shared player-to-player by the owner decision of 2026-12-22 | `packaging/hd-pack.txt` |
 | `rea-seed.exe` | The headless seeder (the SDK's `rea-launcher-torrent` engine, no window): for always-on machines that keep the pack reachable | rea-launcher-torrent: MIT OR Apache-2.0; librqbit: Apache-2.0 | https://github.com/akitaonrails/rea-launcher-sdk |
 
 ## Bundled in the Linux AppImage (`packaging/appimage`)
@@ -73,14 +75,16 @@ if a link stops working).
 
 ## Owner decisions
 
-- **2026-12-22: the HD texture pack is shared player-to-player.** The
-  pack has no licence and stays unbundled and unmirrored by us; this
-  decision adds only its **torrent metadata** (`hd-pack.torrent`: piece
-  hashes, no pack bytes) so that players who ask for the pack can also
-  get it from other players (and share it back) once the pack's single
-  upstream release disappears — the launcher never mirrors the pack
-  itself. Only a marker-verified, installed pack is ever announced.
-  Recorded in `AGENTS.md` and `docs/RESEARCH.md` too.
+- **2026-12-22: the game, the Tweaks files and the HD pack are shared
+  player-to-player (owner decision; `docs/SWARM.md`).** The package
+  carries only `.torrent` **metadata** for the three (`game.torrent`,
+  `tweaks.torrent`, `hd-pack.torrent`: file names, sizes and piece
+  hashes — no game data, no Tweaks binary, no pack bytes); players
+  exchange the bytes at run time, and the launcher announces only a
+  payload it identified (a known game build, the package's own `tweaks\`
+  files, a marker-verified pack). We still bundle and mirror nothing that
+  the licences forbid; this decision is about what players may share with
+  each other. Recorded in `AGENTS.md` and `docs/RESEARCH.md` too.
 
 - **2026-12-14:** update OutRun2006Tweaks to the GPL-3.0 build `1c0eb02f`
   (approved by the owner), shipped with the GPL-3.0 text, upstream's

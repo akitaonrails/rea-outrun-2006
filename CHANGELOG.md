@@ -3,6 +3,24 @@
 
 ## Unreleased
 
+### Added
+
+- **The swarm shares all three** ([docs/SWARM.md](docs/SWARM.md), owner
+  decision of 2026-12-22): the **Share with other players** setting (HD
+  Pack tab, `--seed on`) now shares the installed game, the package's
+  Tweaks files and the HD pack — not only the pack — with the best
+  discovery the engine offers: DHT, four open trackers
+  (`packaging/swarm-trackers.txt`), peer exchange, and a UPnP mapping on
+  the fixed port 42600. Only identified payloads are announced: a game
+  build the launcher knows (`edition.rs`), the files the package shipped,
+  a marker-verified pack. The package carries the three `.torrent` pins
+  (metadata only: names, sizes, piece hashes) and `rea-seed.exe` for
+  always-on seeding. New pins: `game.torrent` (the installed edition
+  `68ceb386…`, 1.1 GB, infohash
+  `528224fca7d2773eb4384608e0395cd00b362111`) and `tweaks.torrent` (the
+  `tweaks\` folder, 8 MB, infohash
+  `aa2f4f2568525775133e5313d1022778c7f4b93f`).
+
 ## [0.7.1] - 2026-12-22
 
 ### Fixed

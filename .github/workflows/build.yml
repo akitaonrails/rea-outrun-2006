@@ -48,6 +48,7 @@ jobs:
           --payload linux --optional-payload tweaks --optional-payload vc \
           --optional-payload soundtrack \
           --optional-payload hd-pack.torrent --optional-payload rea-seed.exe \
+          --optional-payload game.torrent --optional-payload tweaks.torrent \
           --cache "$REA_CACHE" \
           --name "$name" "dist/$name" dist
       package-dir: dist/OutRunLauncher-*.zip

@@ -1,0 +1,13 @@
+# The swarm's rendezvous trackers, one per line, shared by every pin.
+#
+# The engine is built without TLS: udp:// or http:// announce URLs only.
+# These are long-lived public open trackers (no account, no registration).
+# DHT carries the swarm on its own; trackers make small swarms meet
+# faster. Change this list and rebuild every .torrent
+# (packaging/update-swarm-torrents.sh, packaging/update-hd-pack-torrent.sh)
+# — the infohash changes, so all players must move to the new pins
+# together.
+udp://tracker.opentrackr.org:1337/announce
+udp://open.tracker.cl:1337/announce
+udp://tracker.openbittorrent.com:6969/announce
+udp://tracker.torrent.eu.org:451/announce

@@ -19,7 +19,7 @@
 use std::path::{Path, PathBuf};
 
 use rea_launcher::download::{self, Pin};
-use rea_launcher_torrent::{Add, Options, State, Status, Swarm, Torrent};
+use rea_launcher_torrent::{Add, State, Swarm, Torrent};
 
 const PIN: &str = include_str!("../../../packaging/hd-pack.txt");
 
@@ -55,21 +55,10 @@ pub fn installed(home: &Path) -> Option<PathBuf> {
     download::installed(&pin(), &root(home))
 }
 
-/// The pinned torrent, when the package ships one (`launcher_dir` is
-/// the launcher's own folder). Absent means no swarm: the window keeps
-/// the single Download button. A file that is there but unreadable is
-/// our packaging bug: it goes to the log, not the player.
+/// The pack's pinned torrent, when the package ships one (`launcher_dir`
+/// is the launcher's own folder). The swarm module owns the reading.
 pub fn torrent(launcher_dir: &Path) -> Option<Torrent> {
-    let file = launcher_dir.join(TORRENT_FILE);
-    if !file.is_file() {
-        return None;
-    }
-    Torrent::from_file(&file)
-        .map_err(|e| {
-            eprintln!("{}: {e}", file.display());
-            e
-        })
-        .ok()
+    crate::swarm::torrent(launcher_dir, TORRENT_FILE)
 }
 
 /// How a peer fetch runs: the engine's options, and peers to try before
@@ -210,57 +199,11 @@ fn fetch(
     }
 }
 
-/// The `seed` setting running: the installed pack shared with other
-/// players for as long as this is held (the window is open, or the game
-/// runs). Only a marker-verified pack is ever announced.
-pub struct Seeding {
-    swarm: Swarm,
-    id: String,
-}
-
-impl Seeding {
-    /// Starts sharing the installed pack. An error says why it cannot
-    /// run (the pack is not installed, the engine could not start).
-    pub fn start(torrent: &Torrent, root: &Path) -> Result<Seeding, String> {
-        let folder = download::installed(&pin(), root)
-            .ok_or("the HD pack is not installed, so there is nothing to share")?;
-        let swarm = Swarm::start(Options {
-            dht: true,
-            trackers: true,
-            upnp: false,
-            listen_port: None,
-        })
-        .map_err(|e| format!("the sharing engine could not start: {e}"))?;
-        let id = swarm
-            .add(
-                torrent,
-                Add {
-                    folder,
-                    peers: vec![],
-                },
-            )
-            .map_err(|e| format!("the swarm refused the pack's torrent: {e}"))?;
-        Ok(Seeding { swarm, id })
-    }
-
-    /// Where the sharing is: "Sharing with 3 players (1.2 GB sent)".
-    pub fn status(&self) -> Option<Status> {
-        self.swarm.status(&self.id)
-    }
-}
-
-impl Drop for Seeding {
-    fn drop(&mut self) {
-        // The engine dies with the sharing: no process, socket or port
-        // mapping outlives the window or the game run.
-        self.swarm.stop();
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use rea_launcher::identify::hex;
+    use rea_launcher_torrent::Options;
 
     /// The pack a second player would have: the same tree the HTTPS
     /// download unpacks to (named as the pin expects, under a root
@@ -383,25 +326,47 @@ mod tests {
         cleanup(&root2);
     }
 
+    /// The committed swarm pins describe what the launcher can have: the
+    /// game's pin is one of the editions `edition::KNOWN` lists (only a
+    /// known build may ever be announced, or its pieces fail every other
+    /// player's check), the Tweaks pin is the package's `tweaks\` folder,
+    /// and every pin carries `udp://`/`http://` trackers only (the engine
+    /// is built without TLS).
     #[test]
-    fn sharing_needs_an_installed_pack() {
-        // The same synthetic tree, but its marker belongs to another
-        // pin, so `Seeding::start` refuses: only a pack the launcher
-        // vouches for is ever announced.
-        let (root, _) = pack_tree("noseed");
-        let tree = root.join(pin().name());
-        std::fs::write(tree.join(download::MARKER), hex(&[7; 32])).unwrap();
-        let created = rea_launcher_torrent::create(&tree, &[], Some(64 * 1024)).unwrap();
-        let torrent = Torrent::from_bytes(created.bytes).unwrap();
-        let reason = Seeding::start(&torrent, &root).err().unwrap_or_default();
-        assert!(reason.contains("not installed"), "{reason}");
-        // With the marker the launcher wrote, sharing starts, reports,
-        // and stops with the handle.
-        std::fs::write(tree.join(download::MARKER), hex(&pin().sha256)).unwrap();
-        let seeding = Seeding::start(&torrent, &root).unwrap();
-        assert!(seeding.status().is_some());
-        drop(seeding);
-        cleanup(&root);
+    fn the_committed_game_and_tweaks_pins_match_what_may_be_shared() {
+        let pins = [
+            ("game.torrent", "OutRun-2006-Coast-2-Coast"),
+            ("tweaks.torrent", "tweaks"),
+        ];
+        for (file, name) in pins {
+            let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../packaging")
+                .join(file);
+            let torrent = Torrent::from_file(&path).unwrap_or_else(|e| {
+                panic!("packaging/{file}: {e}");
+            });
+            assert_eq!(torrent.name, name, "packaging/{file}");
+            assert!(torrent.size > 1_000_000, "{file} looks empty");
+            assert!(!torrent.trackers.is_empty(), "{file} has no trackers");
+            for tracker in &torrent.trackers {
+                assert!(
+                    tracker.starts_with("udp://") || tracker.starts_with("http://"),
+                    "{file}: {tracker} — the engine is built without TLS"
+                );
+            }
+        }
+        // The game's pin is the edition this launcher knows; its exe hash
+        // is recorded with the pin (a test cannot hash 1.1 GB a second
+        // time cheaply, but it can check the record against the table).
+        let recorded = include_str!("../../../packaging/game-swarm.txt");
+        let sha = recorded
+            .lines()
+            .find_map(|line| line.strip_prefix("edition-sha256="))
+            .expect("packaging/game-swarm.txt records the edition's SHA-256");
+        assert!(
+            crate::edition::is_known_sha256(sha),
+            "{sha} is not a known edition"
+        );
     }
 
     #[test]
