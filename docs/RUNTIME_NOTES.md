@@ -23,11 +23,11 @@ What was checked by running the game, newest first. Paths use
   `rea-seed.exe` headless: the engine starts and stops with the run
   (tests); a real session seeding to another player over the internet is
   pending the first live peer (docs/SWARM.md).
-- The two new window rows (the Get-the-game links on the Play tab, the
-  From other players button and Share the HD pack row on the HD Pack
-  tab) are not in the README screenshots, which a standing note already
-  marks as predating the current layout; retake them with the next
-  window pass.
+- The README screenshots were retaken on 2026-12-22 from the launcher's
+  own window code, headless (`cargo run -p or-shots --features shots`,
+  rendered offscreen with egui_kittest on the GPU): the two new rows (the
+  Get the game from links, From other players + Share with other players)
+  are in them, and a stale "predates the layout" note was removed.
 
 ## Platform matrix (as of 2026-11-02)
 

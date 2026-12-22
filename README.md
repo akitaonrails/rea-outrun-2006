@@ -38,17 +38,16 @@ on Linux. Click to watch (2:43, with sound).*
 
 ## Screenshots
 
-<!-- These screenshots predate the window's current layout (a note under
-every row, the grouped Picture tab, the caption plate): retake them from
-a real window (docs/RUNTIME_NOTES.md). -->
-
 | Play | Picture | HD Pack |
 | --- | --- | --- |
-| ![The Play tab: the game folder, the four looks and the Play button](docs/images/launcher-play.jpg) | ![The Picture tab: resolution, frame rate, vsync, draw distance, reflections, anisotropy, anti-aliasing and effects](docs/images/launcher-picture.jpg) | ![The HD Pack tab: the download button and the folder for a copy you already have](docs/images/launcher-hdpack.jpg) |
+| ![The Play tab: the game folder, the Get the game from links (PCGamingWiki and GOG Dreamlist), the four looks and the Play button](docs/images/launcher-play.jpg) | ![The Picture tab: resolution, frame rate, vsync, draw distance, reflections, anisotropy, anti-aliasing and effects](docs/images/launcher-picture.jpg) | ![The HD Pack tab: Download beside From other players, the Share with other players toggle, and the folder for a copy you already have](docs/images/launcher-hdpack.jpg) |
 
 | Controls | Extras |
 | --- | --- |
 | ![The Controls tab: deadzone, rumble and strength, the rumble test, the input API and manual gearbox](docs/images/launcher-controls.jpg) | ![The Extras tab: CD switcher, shuffle, boot logos, free drive, horn, roadside animations, OutRun miles, soundtrack fix](docs/images/launcher-extras.jpg) |
+
+Rendered from the launcher's own window code, headless (`cargo run -p
+or-shots --features shots`), so they follow the window.
 
 ## What you need
 
@@ -150,6 +149,40 @@ The first start copies the game into the launcher's own folder (about
 1 GB, once); later starts only copy what changed. The HD texture pack is
 optional: nothing is downloaded unless you press **Download** in the HD
 Pack tab.
+
+## What the launcher can get for you
+
+Three things go into a complete install, and the launcher offers each one
+where it is missing:
+
+| | Where it comes from |
+| --- | --- |
+| **The game** | The **Get the game from** links on the Play tab (and `OutRunLauncher.exe --get-game`): the publisher's stores, or the pages that say where the game went when it was delisted — PCGamingWiki and the GOG Dreamlist. The launcher keeps that short, checked list so a search for "OutRun 2006 PC download" doesn't have to be the answer. |
+| **The OutRun2006Tweaks files** | Already inside the download: the replacement EXE, `dinput8.dll` and their notes ship in the `tweaks` folder, so there is nothing to fetch on a normal install. |
+| **The HD texture pack** | HD Pack tab: **Download** (from the pack's own GitHub release, 326 MB), or **From other players** over BitTorrent. |
+
+![The HD Pack tab: Download beside From other players, and the Share with other players toggle](docs/images/launcher-hdpack.jpg)
+
+## Sharing what you have
+
+Once the game, the Tweaks files or the pack are on your PC, the launcher
+can share them with other players — the sites that hosted them are one
+downtime away from being gone. Turn on **Share with other players** (HD
+Pack tab, `seed = on` in `launcher.cfg`, or `--seed on`): while the
+window is open or the game is running, whatever you have is offered over
+BitTorrent, and it stops when the launcher does.
+
+Only what the launcher can vouch for is shared: a game copy whose build
+it recognises, the `tweaks` files the package shipped, and a pack whose
+download it completed. Players find each other through the public
+trackers listed in the torrent files and through DHT, so no server of
+ours is involved, and the launcher asks your router to open one port
+(42600) so players behind home networks can reach you. **Cancel** on a
+download keeps what arrived; the next one resumes.
+
+The torrent files themselves carry only file names, sizes and piece
+hashes — no game data. The details, the infohashes and how to seed from a
+machine that stays on (`rea-seed.exe`) are in [docs/SWARM.md](docs/SWARM.md).
 
 ## The settings window
 

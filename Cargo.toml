@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/or-launcher"]
+members = ["crates/or-launcher", "crates/or-shots"]
 resolver = "3"
 
 [workspace.package]

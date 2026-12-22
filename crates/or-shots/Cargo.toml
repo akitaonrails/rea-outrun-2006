@@ -1,0 +1,32 @@
+[package]
+name = "or-shots"
+description = "Renders the settings window's tabs to docs/images (the README screenshots), headless"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+# Off by default: a plain workspace build compiles this crate with no
+# dependencies beyond the launcher itself, so CI pays nothing for it.
+#   cargo run -p or-shots --features shots
+[features]
+shots = [
+    "dep:egui_kittest",
+    "dep:image",
+    "dep:or-launcher",
+    "dep:rea-launcher",
+    "dep:rea-launcher-ui",
+    "dep:rea-launcher-torrent",
+]
+
+[dependencies]
+or-launcher = { path = "../or-launcher", optional = true }
+# The SDK's core types the window's `Platform` speaks (download jobs, the
+# wheel rig).
+rea-launcher = { workspace = true, optional = true }
+rea-launcher-torrent = { workspace = true, optional = true }
+# `testing`: the harness the window's own tests use (AccessKit + steps).
+rea-launcher-ui = { workspace = true, features = ["testing"], optional = true }
+# Rendering to an image offscreen, on the GPU: no window, no Wine.
+egui_kittest = { version = "0.37", default-features = false, features = ["wgpu"], optional = true }
+image = { version = "0.25", default-features = false, features = ["jpeg"], optional = true }
