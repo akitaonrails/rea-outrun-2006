@@ -21,7 +21,9 @@ use rea_launcher::download::{self, Job, Phase, Pin};
 use rea_launcher::fsx;
 use rea_launcher::wheel::dinput;
 use rea_launcher::wheel::rig::WheelDevices;
-use rea_launcher_ui::download::{Download, DownloadAction, DownloadState, download_row};
+use rea_launcher_ui::download::{
+    Download, DownloadAction, DownloadState, RowAction, download_row, download_row_with,
+};
 use rea_launcher_ui::eframe;
 use rea_launcher_ui::egui::{
     self, Color32, Key, Mesh, Rect, Shape, TextureHandle, Vec2, pos2, vec2,
@@ -839,14 +841,11 @@ impl Window {
             label: directx::LABEL,
             size: self.dx_pin.size,
             state,
-            // One way to get the DirectX files: the pinned HTTPS source.
-            from_players: false,
         };
-        for action in download_row(ui, &row) {
+        // One way to get the DirectX files: the pinned HTTPS source (the
+        // swarm is the HD pack's fallback, not this one's).
+        if let Some(action) = download_row(ui, &row) {
             match action {
-                // One way to get the DirectX files; the swarm is the HD
-                // pack's fallback, not this one's.
-                DownloadAction::FromPlayers => {}
                 DownloadAction::Start => {
                     let job = Arc::new(Job::default());
                     let ctx = ui.ctx().clone();
@@ -1101,18 +1100,19 @@ impl Window {
             label: hdpack::LABEL,
             size: self.pin.size,
             state,
-            from_players: self.hd_torrent.is_some(),
         };
-        for action in download_row(ui, &row) {
+        // Two ways, both always visible when the package ships the
+        // swarm's pin: the site's Download and the players' copy.
+        for action in download_row_with(ui, &row, self.hd_torrent.is_some()) {
             match action {
-                DownloadAction::Start => self.start_download(ui.ctx()),
-                DownloadAction::FromPlayers => self.start_from_players(ui.ctx()),
-                DownloadAction::Cancel => {
+                RowAction::Main(DownloadAction::Start) => self.start_download(ui.ctx()),
+                RowAction::FromPlayers => self.start_from_players(ui.ctx()),
+                RowAction::Main(DownloadAction::Cancel) => {
                     if let Some(job) = &self.hd_job {
                         job.cancel();
                     }
                 }
-                DownloadAction::Remove if !self.confirm_remove => {
+                RowAction::Main(DownloadAction::Remove) if !self.confirm_remove => {
                     self.confirm_remove = true;
                     self.hd_result = Some((
                         format!(
@@ -1122,22 +1122,24 @@ impl Window {
                         YELLOW,
                     ));
                 }
-                DownloadAction::Remove => match download::remove(&self.pin, root) {
-                    Ok(()) => {
-                        self.confirm_remove = false;
-                        self.hd_job = None;
-                        self.form.hd_textures = false;
-                        self.form.hd_folder.clear();
-                        self.hd_result = Some((
-                            format!(
-                                "Removed; {} freed.",
-                                rea_launcher_ui::download::size_text(self.pin.unpacked_size)
-                            ),
-                            MUTED,
-                        ));
+                RowAction::Main(DownloadAction::Remove) => {
+                    match download::remove(&self.pin, root) {
+                        Ok(()) => {
+                            self.confirm_remove = false;
+                            self.hd_job = None;
+                            self.form.hd_textures = false;
+                            self.form.hd_folder.clear();
+                            self.hd_result = Some((
+                                format!(
+                                    "Removed; {} freed.",
+                                    rea_launcher_ui::download::size_text(self.pin.unpacked_size)
+                                ),
+                                MUTED,
+                            ));
+                        }
+                        Err(e) => self.hd_result = Some((e.to_string(), ERROR)),
                     }
-                    Err(e) => self.hd_result = Some((e.to_string(), ERROR)),
-                },
+                }
             }
         }
         if matches!(state, DownloadState::Missing { partial: 0 }) {

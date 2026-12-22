@@ -27,7 +27,14 @@ jobs:
     uses: akitaonrails/rea-launcher-sdk/.github/workflows/launcher-ci.yml@v0.18.1
     with:
       apt-packages: gcc-mingw-w64-i686 lld zip unzip cabextract
-      extra-build: sh packaging/build-dlls.sh
+      # The HD pack's swarm: the in-game wheel DLL, then the headless
+      # seeder that ships beside the launcher (rea-launcher-torrent is an
+      # SDK dependency, not a workspace member, so the release build above
+      # does not produce rea-seed.exe; packaging/package.sh needs it).
+      extra-build: |
+        sh packaging/build-dlls.sh
+        cargo build --release --locked -p rea-launcher-torrent --bin rea-seed \
+          --target "${RUST_TARGET:-i686-pc-windows-gnu}"
       # The Windows-target tests (window, WinHTTP, registry) under Wine, headless.
       wine-tests: true
       shell-tests: linux/tests/*.sh packaging/tests/*.sh

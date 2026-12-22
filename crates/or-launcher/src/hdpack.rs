@@ -286,6 +286,20 @@ mod tests {
         (root, files)
     }
 
+    /// Test cleanup a Windows filesystem can satisfy: an engine still
+    /// releasing a handle makes `remove_dir_all` fail with "directory is
+    /// not empty" for a moment. Retry briefly, then leave the folder to
+    /// the OS; tests assert on behaviour, never on their own scratch
+    /// files being removable.
+    fn cleanup(path: &std::path::Path) {
+        for _ in 0..40 {
+            if std::fs::remove_dir_all(path).is_ok() {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+    }
+
     fn noise(len: usize) -> Vec<u8> {
         let mut x: u32 = 0x2006;
         (0..len)
@@ -364,9 +378,9 @@ mod tests {
         assert_eq!(phase, download::Phase::Cancelled);
 
         seeder.stop();
-        std::fs::remove_dir_all(&seeder_root).unwrap();
-        std::fs::remove_dir_all(&root).unwrap();
-        std::fs::remove_dir_all(&root2).unwrap();
+        cleanup(&seeder_root);
+        cleanup(&root);
+        cleanup(&root2);
     }
 
     #[test]
@@ -387,7 +401,7 @@ mod tests {
         let seeding = Seeding::start(&torrent, &root).unwrap();
         assert!(seeding.status().is_some());
         drop(seeding);
-        std::fs::remove_dir_all(&root).unwrap();
+        cleanup(&root);
     }
 
     #[test]
@@ -399,6 +413,41 @@ mod tests {
                 .starts_with("https://github.com/envido32/OR2006Sprites/releases/download/")
         );
         assert!(pin.size > 300_000_000 && pin.unpacked_size > 3_000_000_000);
+    }
+
+    /// The committed swarm pin and the HTTPS pin describe the same
+    /// payload: the torrent's tree is the zip's contents plus the
+    /// `.complete` marker, so its size is the pin's unpacked size plus
+    /// the marker's bytes. Regenerate the torrent
+    /// (`packaging/update-hd-pack-torrent.sh`) whenever the pin moves.
+    #[test]
+    fn the_committed_torrent_matches_the_https_pin() {
+        let bytes = include_bytes!("../../../packaging/hd-pack.torrent");
+        let torrent = Torrent::from_bytes(bytes.to_vec())
+            .unwrap_or_else(|e| panic!("packaging/hd-pack.torrent: {e}"));
+        let pin = pin();
+        assert_eq!(
+            torrent.name,
+            pin.name(),
+            "the swarm and the pin must name the same release"
+        );
+        let marker = hex(&pin.sha256);
+        assert_eq!(
+            torrent.size,
+            pin.unpacked_size + marker.len() as u64,
+            "the payload is the unpacked tree plus its {}-byte marker",
+            marker.len()
+        );
+        assert!(
+            !torrent.trackers.is_empty(),
+            "the pin carries the swarm's rendezvous trackers"
+        );
+        for tracker in &torrent.trackers {
+            assert!(
+                tracker.starts_with("udp://") || tracker.starts_with("http://"),
+                "{tracker}: the engine is built without TLS"
+            );
+        }
     }
 
     #[test]
@@ -419,6 +468,6 @@ mod tests {
         download::remove(&pin, &root(&home)).unwrap();
         assert_eq!(installed(&home), None);
         assert_eq!(download::partial(&pin, &root(&home)), 0);
-        std::fs::remove_dir_all(&home).unwrap();
+        cleanup(&home);
     }
 }

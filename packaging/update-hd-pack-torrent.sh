@@ -47,6 +47,8 @@ TREE=$WORK/$name
 unzip -q "$WORK/pack.zip" -d "$TREE"
 printf '%s' "$sha" > "$TREE/.complete"
 
-cargo run --locked -p rea-launcher-torrent --bin rea-seed -- \
-  --create-torrent "$TREE" "$OUT" $TRACKERS
+# The seeder lives in the SDK's crate (a dependency, not a workspace
+# member), so it is built and run from the workspace's target folder.
+cargo build --locked -p rea-launcher-torrent --bin rea-seed
+"$ROOT/target/debug/rea-seed" --create-torrent "$TREE" "$OUT" $TRACKERS
 echo "committed $OUT — record the infohash in the release notes"
