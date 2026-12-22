@@ -27,6 +27,18 @@ This file holds only what is specific to OutRun.
 
 ## Owner decisions
 
+- **2026-12-22: the HD texture pack is shared player-to-player
+  (recorded).** The pack is licence-less, so "never bundled or mirrored"
+  still holds for its bytes — but the launcher ships its torrent
+  *metadata* (`packaging/hd-pack.torrent`, no pack bytes) and offers
+  "From other players" plus the `seed` setting, so players who can't
+  reach the pack's single GitHub release fetch the same hash-verified
+  pack from each other. Only a marker-verified, installed pack is ever
+  announced. `THIRD_PARTY.md` and `docs/RESEARCH.md` record it too; the
+  trackers pinned in `packaging/update-hd-pack-torrent.sh` and the
+  curated game sources (`crates/or-launcher/src/sources.rs`, shown by
+  the window and `--get-game`) are the owner's to review before a
+  release.
 - **2026-11-02: OutRun2006Tweaks' DRM-free replacement EXE is approved.**
   The 2006 `OR2006C2C.exe` is wrapped in disc DRM; the launcher drops the
   maintained community mod's replacement EXE into its private copy

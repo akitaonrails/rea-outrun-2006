@@ -3,6 +3,23 @@
 What was checked by running the game, newest first. Paths use
 `$OR2006_GAME_DIR` for the player's game folder.
 
+## Pending (2026-12-22, the Get-the-game and swarm work)
+
+- The curated "Get the game" links (PCGamingWiki, GOG Dreamlist) were
+  checked against those pages, but the owner has not reviewed the list
+  itself before release.
+- `--get-game` printed the sources (host test); not yet run from a
+  terminal under Wine.
+- A peer fetch of the HD pack was proven end to end on loopback with two
+  engines (host and under Wine, i686); a fetch from a real player, with
+  DHT and open trackers, is **pending the shipped `hd-pack.torrent`**
+  (`packaging/update-hd-pack-torrent.sh` has not been run; until it is,
+  the window shows no "From other players" button).
+- Seeding while the game runs (`seed = on`): the engine starts and stops
+  with the run (tests); a real game session seeding to a real player is
+  **pending** the shipped torrent.
+- `rea-seed.exe` headless: not yet run on the owner's machine.
+
 ## Platform matrix (as of 2026-11-02)
 
 | Platform | Status |

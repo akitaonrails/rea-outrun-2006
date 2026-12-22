@@ -3,6 +3,34 @@
 
 ## Unreleased
 
+### Added
+
+- **"Get the game" links**: no copy yet? The Play tab (and
+  `OutRunLauncher.exe --get-game`) points at the pages that know where
+  this delisted game went — PCGamingWiki and the GOG Dreamlist — instead
+  of leaving the player to a search engine. The window opens them in the
+  browser; the list is the owner's, checked link by link.
+- **"From other players"**: the HD Pack tab now has a second button
+  beside Download (`--download-hd-pack-from-players` without the window):
+  the same verified pack, fetched over BitTorrent from players who
+  already have it, piece-checked and resumed like any download. The
+  swarm's pin (`hd-pack.torrent`) ships with the package once the owner
+  records the sharing decision and runs
+  `packaging/update-hd-pack-torrent.sh`; until then the button is not
+  shown (nothing changes for players who already have the launcher).
+- **Sharing** (`seed` setting, `--seed on`): share the installed pack
+  with other players while the window is open or the game runs; it stops
+  with the game, sends only the verified pack, and says who is taking
+  it. A headless `rea-seed.exe` ships for always-on machines.
+
+### Notes
+
+- Bundles `rea-launcher-torrent` (librqbit, Apache-2.0 — MIT OR
+  Apache-2.0 for our part); `deny.toml` and `.cargo/audit.toml` record
+  the three advisories its dependency tree carries, with reasons.
+- Built on the SDK's canary checkout (`[patch]` in `.cargo/config.toml`);
+  re-pin to the released tag before merging.
+
 ## [0.6.2] - 2026-12-21
 
 ### Changed

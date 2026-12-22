@@ -33,6 +33,7 @@ on Linux. Click to watch (2:43, with sound).*
 | Wine picking a portrait monitor or switching your desktop's video mode. | On Linux, runs the game inside [gamescope](https://github.com/ValveSoftware/gamescope) at the size you chose, scaled to your screen. |
 | The PC release's "Rush a Difficulty" is missing its first two seconds. | Applies Tweaks' official patch to the launcher's copy of your song. No music is distributed. |
 | The community HD texture pack is a 3.2 GB manual download with no licence. | Downloads it when you ask, checks it, unpacks it and switches it on; the game reads it where it is. |
+| The pack lives on one GitHub release; the day it goes, so does the pack. | **From other players**: the same verified pack over BitTorrent, from players who already have it. |
 | Patching the game folder risks the copy you own. | Your folder is only read; the launcher works on its own private copy. |
 
 ## Screenshots
@@ -52,7 +53,14 @@ a real window (docs/RUNTIME_NOTES.md). -->
 ## What you need
 
 **OutRun 2006: Coast 2 Coast for Windows PC**, installed: the folder with
-`OR2006C2C.exe`. The launcher recognises the original 2006 `OR2006C2C.exe`,
+`OR2006C2C.exe`. The game is not sold any more — delisted from Steam in
+2010 and never on GOG — so the window's **Get the game from** links (also
+`OutRunLauncher.exe --get-game`) point at
+[PCGamingWiki](https://pcgamingwiki.com/wiki/OutRun_2006:_Coast_2_Coast),
+which says where it went and what it needs, and the
+[GOG Dreamlist](https://www.gog.com/dreamlist/game/outrun-2006-coast-2-coast),
+where a vote tells the rights holder there is demand. The launcher
+recognises the original 2006 `OR2006C2C.exe`,
 the Steam release's (sold 2007-2010) and a folder already patched with
 OutRun2006Tweaks' replacement EXE. It always plays the Tweaks EXE in its
 own copy of the game, never yours. We have no Steam copy ourselves: the
@@ -72,6 +80,12 @@ message (never the EXE itself) with the
 ## Download and install
 
 Download from the [latest release](https://github.com/akitaonrails/rea-outrun-2006/releases/latest):
+
+> **Windows may warn about an unknown app** (SmartScreen) on the first
+> start: the launcher is not signed. It talks to the network only when
+> you press a download button — and, if you turn on **Share the HD
+> pack**, to other players running this launcher, to send them the pack
+> you installed. Nothing else connects anywhere.
 `OutRunLauncher-<version>.zip` for Windows, Steam and your own Wine, or
 `OutRunLauncher-<version>-x86_64.AppImage` for Linux.
 
@@ -140,7 +154,10 @@ Pack tab.
 ## The settings window
 
 **Play**: the folder with your game, the four looks, and your saves
-folder.
+folder. No game yet? The tab shows **Get the game from** links to the
+pages that know where this delisted game went (`--get-game` prints
+them) — the launcher's own checked list, so a search for "OutRun 2006
+PC download" doesn't have to be the answer.
 
 | Look | Resolution | Frame rate | What else | When to pick it |
 | --- | --- | --- | --- | --- |
@@ -159,10 +176,14 @@ picture: Smooth, Sharp, Even pixels or FSR.
 and button prompts (Envido32's compilation of the Sonic-TV OR2006Sprites
 project). **Download** fetches it from the pack's own GitHub release
 (326 MB) with progress, speed and time left; **Cancel** stops it, and
-**Download** later carries on from where it stopped. The launcher checks
-the download and the free space, unpacks it (3.2 GB) and switches it on;
-**Remove** deletes it. Or choose a copy you already unzipped. Details:
-[docs/HD_TEXTURES.md](docs/HD_TEXTURES.md).
+**Download** later carries on from where it stopped. Beside it,
+**From other players** gets the same verified pack over BitTorrent from
+players who already have it — including this launcher's own players —
+for the day the site is gone. **Share the HD pack** sends it to other
+players while the window is open or the game runs, and stops with it.
+The launcher checks the download and the free space, unpacks it (3.2 GB)
+and switches it on; **Remove** deletes it. Or choose a copy you already
+unzipped. Details: [docs/HD_TEXTURES.md](docs/HD_TEXTURES.md).
 
 **Controls**: the steering deadzone, rumble (off, on, motors swapped, or
 merged) with its strength and a **Test rumble** button for Xbox-style

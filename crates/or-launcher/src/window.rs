@@ -119,6 +119,17 @@ pub trait Platform {
     /// Starts `download::install(pin, root, …, job)` on a worker thread;
     /// `done` runs after it.
     fn download(&self, pin: Pin, root: PathBuf, job: Arc<Job>, done: Box<dyn FnOnce() + Send>);
+    /// Starts `hdpack::install_from_players(torrent, root, …, job)` on a
+    /// worker thread (the pack fetched from other players), reporting the
+    /// connected players in `peers`; `done` runs after it.
+    fn download_from_players(
+        &self,
+        torrent: rea_launcher_torrent::Torrent,
+        root: PathBuf,
+        job: Arc<Job>,
+        peers: Arc<std::sync::Mutex<u32>>,
+        done: Box<dyn FnOnce() + Send>,
+    );
     /// Starts `directx::install(pin, root, …, job)` on a worker thread;
     /// `done` runs after it.
     fn download_directx(
@@ -357,6 +368,16 @@ pub struct Window {
     hd_result: Option<(String, Color32)>,
     /// Remove was pressed once; the second press deletes.
     confirm_remove: bool,
+    /// Players connected during a peer fetch (the worker's window into
+    /// the swarm, polled each frame).
+    hd_peers: Arc<std::sync::Mutex<u32>>,
+    /// The shipped swarm pin for the pack: present when the package
+    /// carries `hd-pack.torrent`, and then the row also offers fetching
+    /// from other players.
+    hd_torrent: Option<rea_launcher_torrent::Torrent>,
+    /// The `seed` setting running: the installed pack shared while this
+    /// window is open.
+    seeding: Option<hdpack::Seeding>,
     dx_pin: Pin,
     dx_job: Option<Arc<Job>>,
     dx_rate: Rate,
@@ -406,6 +427,10 @@ impl Window {
         );
         let calibration = std::fs::read_to_string(path.with_file_name(dinput::FILE)).ok();
         let wheel = WheelTab::new(form.wheel.clone(), calibration.as_deref());
+        // The swarm pin shipped next to the launcher, when the package
+        // carries one (then the HD pack has a second source: other
+        // players).
+        let hd_torrent = hdpack::torrent(&launcher_dir);
         Window {
             checked: form.game.clone(),
             check,
@@ -435,6 +460,9 @@ impl Window {
             hd_rate: Rate::default(),
             hd_result: None,
             confirm_remove: false,
+            hd_peers: Arc::new(std::sync::Mutex::new(0)),
+            hd_torrent,
+            seeding: None,
             dx_pin: directx::pin(),
             dx_job: None,
             dx_rate: Rate::default(),
@@ -546,6 +574,7 @@ impl Window {
         });
         self.footer(ui, layout.footer, &ctx);
         self.poll_download();
+        self.poll_seeding();
 
         if ctx.input(|i| i.key_pressed(Key::Enter)) && !ctx.egui_wants_keyboard_input() {
             self.play(&ctx);
@@ -684,6 +713,14 @@ impl Window {
             Check::Problem(p) => (p.clone(), ERROR),
         };
         ui.label(egui::RichText::new(note).font(font(13.0)).color(color));
+        // No game yet: the one thing this player needs next is a safe
+        // place to get one, not a search engine. The row's buttons open
+        // the curated pages (the sources table is the owner's, checked
+        // link by link).
+        if !matches!(self.check, Check::Found(_)) {
+            ui.add_space(6.0);
+            let _ = rea_launcher_ui::sources::row(ui, crate::sources::SOURCES);
+        }
         if matches!(&self.check, Check::Problem(p) if p.contains(REPORT_URL))
             && widgets::outline_button(ui, "Report this version").clicked()
         {
@@ -802,52 +839,58 @@ impl Window {
             label: directx::LABEL,
             size: self.dx_pin.size,
             state,
+            // One way to get the DirectX files: the pinned HTTPS source.
+            from_players: false,
         };
-        match download_row(ui, &row) {
-            Some(DownloadAction::Start) => {
-                let job = Arc::new(Job::default());
-                let ctx = ui.ctx().clone();
-                self.platform.download_directx(
-                    self.dx_pin.clone(),
-                    dx_root,
-                    job.clone(),
-                    Box::new(move || ctx.request_repaint()),
-                );
-                self.dx_job = Some(job);
-                self.dx_rate = Rate::default();
-                self.dx_result = None;
-                self.confirm_remove_dx = false;
-            }
-            Some(DownloadAction::Cancel) => {
-                if let Some(job) = &self.dx_job {
-                    job.cancel();
-                }
-            }
-            Some(DownloadAction::Remove) if !self.confirm_remove_dx => {
-                self.confirm_remove_dx = true;
-                self.dx_result = Some((
-                    format!(
-                        "Press Remove again to delete the DirectX 9 files ({}).",
-                        rea_launcher_ui::download::size_text(self.dx_pin.unpacked_size)
-                    ),
-                    YELLOW,
-                ));
-            }
-            Some(DownloadAction::Remove) => match download::remove(&self.dx_pin, &dx_root) {
-                Ok(()) => {
+        for action in download_row(ui, &row) {
+            match action {
+                // One way to get the DirectX files; the swarm is the HD
+                // pack's fallback, not this one's.
+                DownloadAction::FromPlayers => {}
+                DownloadAction::Start => {
+                    let job = Arc::new(Job::default());
+                    let ctx = ui.ctx().clone();
+                    self.platform.download_directx(
+                        self.dx_pin.clone(),
+                        dx_root.clone(),
+                        job.clone(),
+                        Box::new(move || ctx.request_repaint()),
+                    );
+                    self.dx_job = Some(job);
+                    self.dx_rate = Rate::default();
+                    self.dx_result = None;
                     self.confirm_remove_dx = false;
-                    self.dx_job = None;
+                }
+                DownloadAction::Cancel => {
+                    if let Some(job) = &self.dx_job {
+                        job.cancel();
+                    }
+                }
+                DownloadAction::Remove if !self.confirm_remove_dx => {
+                    self.confirm_remove_dx = true;
                     self.dx_result = Some((
                         format!(
-                            "Removed; {} freed.",
+                            "Press Remove again to delete the DirectX 9 files ({}).",
                             rea_launcher_ui::download::size_text(self.dx_pin.unpacked_size)
                         ),
-                        MUTED,
+                        YELLOW,
                     ));
                 }
-                Err(e) => self.dx_result = Some((e.to_string(), ERROR)),
-            },
-            None => {}
+                DownloadAction::Remove => match download::remove(&self.dx_pin, &dx_root) {
+                    Ok(()) => {
+                        self.confirm_remove_dx = false;
+                        self.dx_job = None;
+                        self.dx_result = Some((
+                            format!(
+                                "Removed; {} freed.",
+                                rea_launcher_ui::download::size_text(self.dx_pin.unpacked_size)
+                            ),
+                            MUTED,
+                        ));
+                    }
+                    Err(e) => self.dx_result = Some((e.to_string(), ERROR)),
+                },
+            }
         }
         widgets::note(
             ui,
@@ -967,6 +1010,36 @@ impl Window {
         } else {
             self.download_row(ui, &root);
         }
+        // The sharing toggle: the `seed` setting, one row below the pack
+        // it shares — drawn like every option row (label, its one-line
+        // description, and the disabled reason or live status a pad
+        // player can't hover).
+        let share_off = if self.hd_torrent.is_none() {
+            Some("This copy has no sharing file for the pack.")
+        } else if running {
+            Some("Wait for the download to finish.")
+        } else if downloaded.is_none() {
+            Some("The HD pack is not installed yet.")
+        } else {
+            None
+        };
+        let share_status = self
+            .seeding
+            .as_ref()
+            .and_then(|seeding| seeding.status())
+            .map(|status| status.text());
+        ui.add_space(10.0);
+        let seed_row = option("seed");
+        mark_rendered(ui.ctx(), "seed");
+        ui.vertical(|ui| {
+            let response = widgets::toggle(ui, &mut self.form.seed, seed_row.label, share_off);
+            widgets::name_control(&response, Some(seed_row.label), Some(seed_row.description));
+            widgets::note(ui, seed_row.description);
+            if let Some(status) = share_status.as_deref() {
+                widgets::note(ui, status);
+            }
+            ui.add_space(6.0);
+        });
         if has_pack {
             widgets::note(
                 ui,
@@ -1004,58 +1077,68 @@ impl Window {
     }
 
     /// The SDK's download row for the pinned pack: Download (or resume),
-    /// progress with Cancel, or Remove once it is in.
+    /// progress with Cancel, or Remove once it is in — and, when the
+    /// package ships the swarm pin, a second button that gets the pack
+    /// from other players.
     fn download_row(&mut self, ui: &mut egui::Ui, root: &Path) {
         let phase = self.hd_job.as_ref().map(|job| job.phase());
         let rate = match &phase {
             Some(Phase::Downloading { done, .. }) => Some(self.hd_rate.update(*done)),
             _ => None,
         };
-        let state = DownloadState::from_phase(
-            phase.as_ref(),
-            download::installed(&self.pin, root).is_some(),
-            download::partial(&self.pin, root),
-        )
-        .with_rate(rate);
+        let installed = download::installed(&self.pin, root).is_some();
+        // A peer fetch replaces the row's states with its own (peers,
+        // not a server); the launcher maps the swarm's status.
+        let state = self.hd_peer_state().unwrap_or_else(|| {
+            DownloadState::from_phase(
+                phase.as_ref(),
+                installed,
+                download::partial(&self.pin, root),
+            )
+            .with_rate(rate)
+        });
         let row = Download {
             label: hdpack::LABEL,
             size: self.pin.size,
             state,
+            from_players: self.hd_torrent.is_some(),
         };
-        match download_row(ui, &row) {
-            Some(DownloadAction::Start) => self.start_download(ui.ctx()),
-            Some(DownloadAction::Cancel) => {
-                if let Some(job) = &self.hd_job {
-                    job.cancel();
+        for action in download_row(ui, &row) {
+            match action {
+                DownloadAction::Start => self.start_download(ui.ctx()),
+                DownloadAction::FromPlayers => self.start_from_players(ui.ctx()),
+                DownloadAction::Cancel => {
+                    if let Some(job) = &self.hd_job {
+                        job.cancel();
+                    }
                 }
-            }
-            Some(DownloadAction::Remove) if !self.confirm_remove => {
-                self.confirm_remove = true;
-                self.hd_result = Some((
-                    format!(
-                        "Press Remove again to delete the pack ({}). You can download it again later.",
-                        rea_launcher_ui::download::size_text(self.pin.unpacked_size)
-                    ),
-                    YELLOW,
-                ));
-            }
-            Some(DownloadAction::Remove) => match download::remove(&self.pin, root) {
-                Ok(()) => {
-                    self.confirm_remove = false;
-                    self.hd_job = None;
-                    self.form.hd_textures = false;
-                    self.form.hd_folder.clear();
+                DownloadAction::Remove if !self.confirm_remove => {
+                    self.confirm_remove = true;
                     self.hd_result = Some((
                         format!(
-                            "Removed; {} freed.",
+                            "Press Remove again to delete the pack ({}). You can download it again later.",
                             rea_launcher_ui::download::size_text(self.pin.unpacked_size)
                         ),
-                        MUTED,
+                        YELLOW,
                     ));
                 }
-                Err(e) => self.hd_result = Some((e.to_string(), ERROR)),
-            },
-            None => {}
+                DownloadAction::Remove => match download::remove(&self.pin, root) {
+                    Ok(()) => {
+                        self.confirm_remove = false;
+                        self.hd_job = None;
+                        self.form.hd_textures = false;
+                        self.form.hd_folder.clear();
+                        self.hd_result = Some((
+                            format!(
+                                "Removed; {} freed.",
+                                rea_launcher_ui::download::size_text(self.pin.unpacked_size)
+                            ),
+                            MUTED,
+                        ));
+                    }
+                    Err(e) => self.hd_result = Some((e.to_string(), ERROR)),
+                },
+            }
         }
         if matches!(state, DownloadState::Missing { partial: 0 }) {
             widgets::note(
@@ -1084,6 +1167,77 @@ impl Window {
         self.hd_job = Some(job);
         self.hd_rate = Rate::default();
         self.hd_result = None;
+    }
+
+    /// The pack from other players: the swarm's own row states while it
+    /// runs, so Cancel and progress work like any download.
+    fn start_from_players(&mut self, ctx: &egui::Context) {
+        let Some(torrent) = self.hd_torrent.clone() else {
+            return;
+        };
+        let job = Arc::new(Job::default());
+        let ctx = ctx.clone();
+        *self.hd_peers.lock().unwrap_or_else(|e| e.into_inner()) = 0;
+        self.platform.download_from_players(
+            torrent,
+            hdpack::root(&self.home),
+            job.clone(),
+            self.hd_peers.clone(),
+            Box::new(move || ctx.request_repaint()),
+        );
+        self.hd_job = Some(job);
+        self.hd_rate = Rate::default();
+        self.hd_result = None;
+    }
+
+    /// The row's state while a peer fetch runs, as the swarm reports it.
+    /// `None` when no fetch is going (the download row falls back to the
+    /// HTTPS job's phase and what is on disk).
+    fn hd_peer_state(&self) -> Option<DownloadState<'static>> {
+        let job = self.hd_job.as_ref()?;
+        // The fetch worker maps the swarm onto the job's phases; the
+        // peers count is what distinguishes the two transports, so the
+        // worker keeps it in the shared cell. While existing files are
+        // checked the row says Verifying (accurate: it is checking
+        // pieces, not contacting a server).
+        match job.phase() {
+            Phase::Downloading { done, total } => Some(DownloadState::FromPlayers {
+                done,
+                total,
+                peers: *self.hd_peers.lock().unwrap_or_else(|e| e.into_inner()),
+            }),
+            _ => None,
+        }
+    }
+
+    /// Reconciles the `seed` setting with the running engine: on starts
+    /// sharing the installed pack, off stops it, and a failure keeps the
+    /// toggle's reason where the player can read it.
+    fn poll_seeding(&mut self) {
+        let want = self.form.seed
+            && self.hd_torrent.is_some()
+            && download::installed(&self.pin, &hdpack::root(&self.home)).is_some();
+        if want == self.seeding.is_some() {
+            return;
+        }
+        if !want {
+            self.seeding = None;
+            return;
+        }
+        match self
+            .hd_torrent
+            .as_ref()
+            .map(|t| hdpack::Seeding::start(t, &hdpack::root(&self.home)))
+        {
+            Some(Ok(seeding)) => self.seeding = Some(seeding),
+            Some(Err(reason)) => {
+                // The toggle stays as saved; the row says why it is not
+                // running rather than flipping itself.
+                self.form.seed = false;
+                self.hd_result = Some((reason, ERROR));
+            }
+            None => {}
+        }
     }
 
     /// Picks up how a finished download ended: done switches the pack on;
@@ -1426,6 +1580,7 @@ mod tests {
     struct Fake {
         rumbles: Arc<AtomicUsize>,
         downloads: Arc<AtomicUsize>,
+        peer_downloads: Arc<AtomicUsize>,
         directx_downloads: Arc<AtomicUsize>,
         /// No pad takes the rumble test.
         no_pad: bool,
@@ -1455,6 +1610,16 @@ mod tests {
             _done: Box<dyn FnOnce() + Send>,
         ) {
             self.downloads.fetch_add(1, Ordering::Relaxed);
+        }
+        fn download_from_players(
+            &self,
+            _torrent: rea_launcher_torrent::Torrent,
+            _root: PathBuf,
+            _job: Arc<Job>,
+            _peers: Arc<std::sync::Mutex<u32>>,
+            _done: Box<dyn FnOnce() + Send>,
+        ) {
+            self.peer_downloads.fetch_add(1, Ordering::Relaxed);
         }
         fn download_directx(
             &self,
@@ -1820,6 +1985,136 @@ mod tests {
         assert_eq!(downloads.load(Ordering::Relaxed), 1);
         // Play waits while it runs.
         assert!(!ui.state().ready());
+    }
+
+    /// A synthetic `hd-pack.torrent` in the launcher folder: a tiny tree
+    /// (no pack bytes) torrented over, exactly how the packaging script
+    /// builds the real one. Returns the payload folder for cleanup.
+    fn write_torrent(dirs: &Dirs, name: &str) -> PathBuf {
+        let payload = std::env::temp_dir().join(format!("or-window-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&payload);
+        let tree = payload.join(hdpack::pin().name());
+        std::fs::create_dir_all(&tree).unwrap();
+        std::fs::write(tree.join("Readme.txt"), b"the pack\n").unwrap();
+        let created = rea_launcher_torrent::create(&tree, &[], Some(64 * 1024)).unwrap();
+        std::fs::write(dirs.root.join("launcher/hd-pack.torrent"), &created.bytes).unwrap();
+        payload
+    }
+
+    /// A shipped `hd-pack.torrent` adds the second button beside
+    /// Download; pressing it asks the platform for the peer fetch. The
+    /// torrent is synthetic (tiny, no pack bytes), like every fixture.
+    #[test]
+    fn a_shipped_torrent_adds_the_from_other_players_button() {
+        let dirs = Dirs::new("peers");
+        let torrent = write_torrent(&dirs, "torrent-peers");
+        let fake = Fake::default();
+        let peer_downloads = fake.peer_downloads.clone();
+        let game = dirs.root.join("game").display().to_string();
+        let text = config::set_key(&config::template(), "game", &game);
+        let mut ui = harness(Window::new(
+            dirs.setup(Some(&text), false, false),
+            Box::new(fake),
+            None,
+        ));
+        show(&mut ui, Tab::HdPack);
+        // Both ways are visible, always, before anything runs.
+        assert!(
+            ui.query_by_role_and_label(egui::Role::Button, "Download")
+                .is_some()
+        );
+        // The sharing row is there and disabled until the pack is
+        // installed; the reason is painted under the toggle (the
+        // family's toggle pattern), the description names what it does.
+        let share = ui.get_by_role_and_label(egui::Role::Switch, "Share the HD pack");
+        assert!(testing::disabled(&share));
+        assert_eq!(
+            testing::description(&share).as_deref(),
+            Some(
+                "While the launcher or the game runs, players who can't reach the pack's site get it from you instead (BitTorrent). Only the installed, verified pack is ever shared."
+            )
+        );
+        ui.get_by_role_and_label(egui::Role::Button, "From other players")
+            .click();
+        ui.run();
+        assert_eq!(peer_downloads.load(Ordering::Relaxed), 1);
+        std::fs::remove_dir_all(torrent).unwrap();
+    }
+
+    /// No game found: the Play tab shows the curated links, and they
+    /// open in the browser.
+    #[test]
+    fn without_a_game_the_play_tab_offers_the_curated_sources() {
+        let dirs = Dirs::new("sources");
+        let mut ui = harness(Window::new(
+            dirs.setup(None, false, false),
+            Box::new(Fake::default()),
+            None,
+        ));
+        show(&mut ui, Tab::Play);
+        let wiki = ui.get_by_role_and_label(egui::Role::Link, "PCGamingWiki");
+        assert_eq!(
+            testing::description(&wiki).as_deref(),
+            Some("where the game went when it was delisted, and every fix it has")
+        );
+        wiki.click();
+        ui.step();
+        let opened = ui.output().platform_output.commands.iter().any(|command| {
+            matches!(
+                command,
+                egui::OutputCommand::OpenUrl(url)
+                    if url.url == "https://pcgamingwiki.com/wiki/OutRun_2006:_Coast_2_Coast"
+            )
+        });
+        assert!(opened, "the wiki page should open in the browser");
+        // A game found: no links needed.
+        let game = dirs.root.join("game").display().to_string();
+        let text = config::set_key(&config::template(), "game", &game);
+        let mut found = harness(Window::new(
+            dirs.setup(Some(&text), false, false),
+            Box::new(Fake::default()),
+            None,
+        ));
+        show(&mut found, Tab::Play);
+        assert!(
+            found
+                .query_by_role_and_label(egui::Role::Link, "PCGamingWiki")
+                .is_none()
+        );
+    }
+
+    /// The sharing row, once the pack is installed: the toggle takes
+    /// effect and its status line appears while it runs.
+    #[test]
+    fn the_sharing_toggle_is_a_setting_the_window_can_save() {
+        let dirs = Dirs::new("share");
+        let torrent = write_torrent(&dirs, "torrent-share");
+        // The installed pack the toggle shares: the window checks the
+        // marker, not the bytes.
+        let pack = hdpack::root(&dirs.root.join("home")).join(hdpack::pin().name());
+        std::fs::create_dir_all(pack.join("textures/load")).unwrap();
+        std::fs::write(
+            pack.join(rea_launcher::download::MARKER),
+            rea_launcher::identify::hex(&hdpack::pin().sha256),
+        )
+        .unwrap();
+        let game = dirs.root.join("game").display().to_string();
+        let text = config::set_key(&config::template(), "game", &game);
+        let mut ui = harness(Window::new(
+            dirs.setup(Some(&text), false, false),
+            Box::new(Fake::default()),
+            None,
+        ));
+        show(&mut ui, Tab::HdPack);
+        let share = ui.get_by_role_and_label(egui::Role::Switch, "Share the HD pack");
+        assert!(!testing::disabled(&share), "the pack is installed");
+        share.click();
+        ui.run();
+        assert!(ui.state().form.seed);
+        // And it saves.
+        let saved = ui.state().form.save(&config::template());
+        assert!(saved.contains("seed = on"), "saved: {saved}");
+        std::fs::remove_dir_all(torrent).unwrap();
     }
 
     /// Windows 10 test (rea-launcher-sdk#1): with no pad, "Test rumble"

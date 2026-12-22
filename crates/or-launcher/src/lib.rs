@@ -13,6 +13,7 @@ pub mod instance;
 pub mod plan;
 pub mod runtime;
 pub mod soundtrack;
+pub mod sources;
 pub mod tweaks;
 pub mod wheel;
 pub mod window;

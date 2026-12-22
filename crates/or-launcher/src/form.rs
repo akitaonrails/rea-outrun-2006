@@ -96,6 +96,8 @@ pub struct Form {
     /// Where the unzipped HD texture pack is (empty: `textures-pack` next to
     /// the launcher). Kept when the pack is switched off.
     pub hd_folder: String,
+    /// Share the installed HD pack with other players (the `seed` setting).
+    pub seed: bool,
 }
 
 pub use rea_launcher::display::STEAM_DECK_SCREEN;
@@ -136,6 +138,7 @@ impl Form {
             soundtrack_fix: false,
             scaler: Scaler::Linear,
             hd_folder: String::new(),
+            seed: false,
             game: String::new(),
             saves: String::new(),
         }
@@ -177,6 +180,7 @@ impl Form {
             show_miles: true,
             soundtrack_fix: true,
             hd_folder: String::new(),
+            seed: false,
             scaler: Scaler::Linear,
             game: String::new(),
             saves: String::new(),
@@ -236,6 +240,7 @@ impl Form {
             soundtrack_fix: s.soundtrack_fix.unwrap_or(true),
             scaler: s.scaler.unwrap_or(Scaler::Linear),
             hd_folder: path(&s.hd_textures_folder),
+            seed: s.seed.unwrap_or(false),
         }
         .derived_look(screen, wine)
     }
@@ -314,6 +319,7 @@ impl Form {
         let hd_folder = std::mem::take(&mut self.hd_folder);
         let scaler = self.scaler;
         let hd_textures = self.hd_textures;
+        let seed = self.seed;
         let wheel = self.wheel.clone();
         *self = match look {
             Look::Original => Form::original(wine),
@@ -329,6 +335,7 @@ impl Form {
         self.hd_folder = hd_folder;
         self.scaler = scaler;
         self.hd_textures = hd_textures;
+        self.seed = seed;
         self.wheel = wheel;
     }
 
@@ -379,6 +386,7 @@ impl Form {
             Some(if self.hd_textures { "on" } else { "off" }.into()),
         );
         put("hd_textures_folder", path(&self.hd_folder));
+        put("seed", Some(if self.seed { "on" } else { "off" }.into()));
         put("deadzone", Some(self.deadzone.to_string()));
         put("vibration", Some(self.vibration.key().into()));
         put(

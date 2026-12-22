@@ -10,6 +10,7 @@ by SHA-256. Add a row (and a pin) before bundling anything new.
 | Component | Licence | Source |
 | --- | --- | --- |
 | `rea-launcher`, `rea-launcher-win32`, `rea-launcher-ui`: the shared launcher SDK (runtime copy, saves, INI and settings editing, Win32 helpers, the settings window's kit) | MIT OR Apache-2.0 | https://github.com/akitaonrails/rea-launcher-sdk (the tag in `sdk/VERSION`) |
+| `rea-launcher-torrent` and `librqbit` (with `tokio` and its dependencies): the BitTorrent engine behind "From other players" and sharing — DHT, peer exchange, trackers, check-and-seed; built without TLS (`deny.toml` records the three advisories its tree carries, with reasons) | rea-launcher-torrent: MIT OR Apache-2.0; librqbit, tokio: Apache-2.0 / MIT | https://github.com/akitaonrails/rea-launcher-sdk, https://github.com/ikatson/rqbit |
 | `sha2` and its RustCrypto dependencies | MIT OR Apache-2.0 | https://github.com/RustCrypto/hashes |
 | `windows-sys` | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | `eframe`, `egui` and their dependencies (`winit`, `glutin`, `glow`, …): the settings window | MIT OR Apache-2.0 (dependencies: MIT, Apache-2.0, Zlib, BSD; see `cargo tree`) | https://github.com/emilk/egui |
@@ -43,6 +44,8 @@ by SHA-256. Add a row (and a pin) before bundling anything new.
 | `soundtrack/` | xdelta3 3.1.0 (i686), shipped in the Soundtrack Fix as `xdelta3-3.1.0-i686.exe`, renamed `xdelta3.exe` | GPL-2.0 | https://github.com/jmacd/xdelta-gpl |
 | `linux/` | DXVK 3.1.1, 32-bit `d3d9.dll` (used under Wine and Proton only) | zlib (mirrored in this repository's `thirdparty` release) | `packaging/dxvk.txt`, https://github.com/doitsujin/dxvk |
 | `vc/` | Microsoft Visual C++ 2015–2022 runtime 14.44.35211.0 (x86): `msvcp140.dll`, `vcruntime140.dll`, `vcomp140.dll`, deployed app-local | Microsoft Visual Studio Distributable Code (the redistributable package; mirrored in the `thirdparty` release) | `packaging/vcredist.txt`, https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist |
+| `hd-pack.torrent` | The HD pack's swarm pin: file names, sizes and piece hashes — metadata only, no pack bytes. Built by `packaging/update-hd-pack-torrent.sh` from the pinned release (`docs/HD_TEXTURES.md`) | ours (MIT OR Apache-2.0); describes Envido32's licence-less pack, shared player-to-player by the owner decision of 2026-12-22 below | `packaging/hd-pack.txt` (the payload's HTTPS pin) |
+| `rea-seed.exe` | The headless seeder (the SDK's `rea-launcher-torrent` engine, no window): for always-on machines that keep the pack reachable | rea-launcher-torrent: MIT OR Apache-2.0; librqbit: Apache-2.0 | https://github.com/akitaonrails/rea-launcher-sdk |
 
 ## Bundled in the Linux AppImage (`packaging/appimage`)
 
@@ -69,6 +72,15 @@ bundled libraries' licences, and an offer to send the source on request
 if a link stops working).
 
 ## Owner decisions
+
+- **2026-12-22: the HD texture pack is shared player-to-player.** The
+  pack has no licence and stays unbundled and unmirrored by us; this
+  decision adds only its **torrent metadata** (`hd-pack.torrent`: piece
+  hashes, no pack bytes) so that players who ask for the pack can also
+  get it from other players (and share it back) once the pack's single
+  upstream release disappears — the launcher never mirrors the pack
+  itself. Only a marker-verified, installed pack is ever announced.
+  Recorded in `AGENTS.md` and `docs/RESEARCH.md` too.
 
 - **2026-12-14:** update OutRun2006Tweaks to the GPL-3.0 build `1c0eb02f`
   (approved by the owner), shipped with the GPL-3.0 text, upstream's

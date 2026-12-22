@@ -1,7 +1,19 @@
-# cargo-deny for a rea launcher (copy to the launcher's root as deny.toml).
-# launcher-ci.yml runs `cargo deny check` against it when `audit` is on.
+# cargo-deny for the OutRun launcher: the SDK's allowlist plus the
+# licence and advisory notes of the torrent engine (librqbit).
 
 [advisories]
+ignore = [
+    # ringbuf 0.4: Consumer::skip/clear can double-free when an element's
+    # Drop panics. librqbit-utp pins 0.4.7 and its ring buffers hold plain
+    # bytes, whose Drop cannot panic. Revisit when rqbit pins 0.5.2+.
+    "RUSTSEC-2026-0293",
+    # chrono is unmaintained; librqbit-dht still uses it. Not a
+    # vulnerability.
+    "RUSTSEC-2026-0543",
+    # crypto-hash is unmaintained. librqbit's pure-Rust SHA-1 backend —
+    # the one that needs neither NASM nor OpenSSL. Not a vulnerability.
+    "RUSTSEC-2025-0060",
+]
 
 [licenses]
 allow = [
@@ -11,6 +23,9 @@ allow = [
     "BSD-2-Clause",
     "BSD-3-Clause",
     "CC0-1.0",
+    # webpki-root-certs' root-certificate bundle (a permissive data
+    # licence), via librqbit's dependency tree.
+    "CDLA-Permissive-2.0",
     "ISC",
     "MIT",
     "MPL-2.0",
@@ -23,5 +38,4 @@ allow = [
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
-# The SDK crates come from this repository, pinned to a tag in Cargo.toml.
 allow-git = ["https://github.com/akitaonrails/rea-launcher-sdk"]

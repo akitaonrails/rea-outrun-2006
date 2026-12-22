@@ -48,6 +48,28 @@ impl Platform for Win32 {
         });
     }
 
+    fn download_from_players(
+        &self,
+        torrent: rea_launcher_torrent::Torrent,
+        root: PathBuf,
+        job: Arc<Job>,
+        peers: Arc<std::sync::Mutex<u32>>,
+        done: Box<dyn FnOnce() + Send>,
+    ) {
+        std::thread::spawn(move || {
+            let free = |dir: &Path| disk::free_space(dir);
+            or_launcher::hdpack::install_from_players(
+                &torrent,
+                &root,
+                &free,
+                &job,
+                &peers,
+                &or_launcher::hdpack::FromPlayers::production(),
+            );
+            done();
+        });
+    }
+
     fn download_directx(
         &self,
         pin: Pin,

@@ -107,6 +107,13 @@ const CASES: &[(&str, &str, Lands)] = &[
         Lands::Settings(|s| s.hd_textures_source(Path::new("L")).is_some()),
     ),
     (
+        // The sharing toggle lands in the settings the run reads; the
+        // swarm it starts is exercised by the hdpack tests.
+        "seed",
+        "on",
+        Lands::Settings(|s| s.seed == Some(true)),
+    ),
+    (
         "hd_textures_folder",
         "D:\\packs\\OR2-HD",
         Lands::Settings(|s| {

@@ -82,4 +82,23 @@ for dll in msvcp140 vcruntime140 vcomp140; do
   mv "$WORK/vcdll/$dll.dll_x86" "$OUT/vc/$dll.dll"
 done
 
+# The HD pack's swarm pin and the headless seeder, together or not at all
+# (docs/HD_TEXTURES.md): the .torrent is committed metadata — piece
+# hashes, no pack bytes — and rea-seed is the same engine without a
+# window, for the machines that stay on. Until the owner records the
+# sharing decision and runs packaging/update-hd-pack-torrent.sh, neither
+# ships and the window keeps the single Download button.
+if [ -f "$ROOT/packaging/hd-pack.torrent" ]; then
+  cp "$ROOT/packaging/hd-pack.torrent" "$OUT/hd-pack.torrent"
+  SEED=$ROOT/target/i686-pc-windows-gnu/release/rea-seed.exe
+  if [ -f "$SEED" ]; then
+    cp "$SEED" "$OUT/rea-seed.exe"
+  elif [ "${REA_STANDIN_COMPONENTS:-}" = 1 ]; then
+    printf 'stand-in\n' > "$OUT/rea-seed.exe"
+  else
+    echo "build the seeder first: cargo build --release --target i686-pc-windows-gnu -p rea-launcher-torrent --bin rea-seed" >&2
+    exit 1
+  fi
+fi
+
 echo "packaged $OUT"

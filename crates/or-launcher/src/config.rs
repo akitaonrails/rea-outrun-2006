@@ -54,6 +54,9 @@ pub struct Settings {
     /// Where the unzipped pack is; without it, `textures-pack` next to the
     /// launcher.
     pub hd_textures_folder: Option<PathBuf>,
+    /// Share the installed HD pack with other players while the launcher
+    /// or the game runs.
+    pub seed: Option<bool>,
 
     // Controls
     /// Steering deadzone in percent (game default 20).
@@ -563,6 +566,13 @@ pub const OPTIONS: &[OptionSpec] = &[
         "Where the HD pack is (the folder it was unzipped into). Empty: the one the launcher downloaded, or textures-pack next to OutRunLauncher.exe.",
     ),
     OptionSpec::new(
+        "seed",
+        Kind::Toggle,
+        "Share the HD pack",
+        "While the launcher or the game runs, players who can't reach the pack's site get it from you instead (BitTorrent). Only the installed, verified pack is ever shared.",
+    )
+    .with_example("off"),
+    OptionSpec::new(
         "deadzone",
         Kind::Range { min: 0, max: 50 },
         "Deadzone",
@@ -797,6 +807,7 @@ impl Settings {
             ("runtime", Value::Text(t)) => self.runtime = path(t),
             ("saves", Value::Text(t)) => self.saves = path(t),
             ("hd_textures_folder", Value::Text(t)) => self.hd_textures_folder = path(t),
+            ("seed", Value::Toggle(on)) => self.seed = Some(on),
             ("look", Value::Choice(look)) => self.look = Some(look),
             ("resolution", Value::Size(size)) => {
                 self.resolution = Some(match size {
@@ -834,6 +845,7 @@ impl Settings {
             "xbox_brightness" => &mut self.xbox_brightness,
             "hd_characters" => &mut self.hd_characters,
             "hd_textures" => &mut self.hd_textures,
+            "seed" => &mut self.seed,
             "manual_gearbox" => &mut self.manual_gearbox,
             "cd_switcher" => &mut self.cd_switcher,
             "music_shuffle" => &mut self.music_shuffle,
@@ -904,6 +916,7 @@ impl Settings {
             hd_characters,
             hd_textures,
             hd_textures_folder,
+            seed,
             deadzone,
             vibration,
             vibration_strength,

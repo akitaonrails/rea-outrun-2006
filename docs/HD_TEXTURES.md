@@ -39,6 +39,52 @@ Without the window (a Steam Deck in Game Mode, scripts):
 OutRunLauncher.exe --download-hd-pack
 ```
 
+## From other players (BitTorrent)
+
+The pack's GitHub release is one site, and sites go away. Next to
+**Download**, the HD Pack tab offers **From other players**: the same
+pinned pack, fetched over BitTorrent from the players who already have
+it — including this launcher's own players, sharing while the window is
+open or the game runs. Two buttons, both always visible; the status
+line says players, not a server ("Fetching 120 of 326 MB from 3
+players"), and **Cancel** stops it, resuming piece-by-piece next time.
+
+The swarm cannot serve a different pack: the pinned `.torrent`'s
+infohash fixes every piece hash, and the finished folder still carries
+the same `.complete` marker and passes the same SHA-256 pin as the
+HTTPS download — one install path, two ways in. No zip is downloaded
+on this path, only the unpacked tree.
+
+```sh
+OutRunLauncher.exe --download-hd-pack-from-players
+```
+
+The pack is published without a licence, so the swarm ships only by the
+owner's recorded decision (`AGENTS.md`, "Owner decisions"): the
+`.torrent` file is metadata — file names, sizes and piece hashes, never
+pack bytes — and the launcher announces only a marker-verified,
+installed pack, never a modified runtime copy.
+
+## Sharing it back
+
+**Share the HD pack** (the `seed` setting, `launcher.cfg` or
+`--seed on`) shares the installed pack with other players while the
+launcher's window is open or the game runs — often hours. It stops with
+the game; nothing runs in the background afterwards, and it only ever
+sends the verified pack. The row's status line says who is taking it
+("Sharing with 3 players (1.2 GB sent)").
+
+Players who want to seed even when not playing can run the bundled
+`rea-seed.exe` (the same engine, no window) pointing at the pack:
+
+```sh
+rea-seed.exe --port 4260 hd-pack.torrent "%LOCALAPPDATA%\OutRunLauncher\hd-pack\OR2-HD-GUI-v0.26.09a"
+```
+
+A fixed port (`--port`) can be forwarded on the router so players behind
+home NAT can reach this seed; discovery itself needs no server: the DHT
+and the pin's open trackers find the other players.
+
 downloads, unpacks and switches it on, logging progress to `launcher.log`.
 
 ## Using a copy you already have
@@ -77,3 +123,17 @@ Update the line, check the zip still holds `textures/load`, build, and test
 a download from the HD Pack tab. Players who had the older pack get the new
 one on their next download; the old folder is removed once the new one is
 in place.
+
+When the pin moves, the swarm moves with it — as a **new** torrent, never
+a rebuilt one (the infohash is the swarm's identity):
+
+```sh
+sh packaging/update-hd-pack-torrent.sh
+```
+
+The script fetches the pinned zip, unpacks it exactly as the launcher
+does (the `.complete` marker included), and writes
+`packaging/hd-pack.torrent` with `rea-seed --create-torrent`. Commit the
+file, put its infohash in the release notes, and seed the new torrent
+(`rea-seed` against the installed folder) so the first players find
+someone.

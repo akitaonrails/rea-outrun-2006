@@ -42,7 +42,13 @@ pub const WINDOW_OPEN_CHECK: &str =
 
 /// The switches whose output is their result: a command for the SDK's
 /// audience rule (`--help` is one too, read before the switches).
-pub const COMMANDS: &[&str] = &["--check", "--download-hd-pack", "--download-directx"];
+pub const COMMANDS: &[&str] = &[
+    "--check",
+    "--download-hd-pack",
+    "--download-hd-pack-from-players",
+    "--download-directx",
+    "--get-game",
+];
 
 /// The family flags of a run with these (parsed) switches, for
 /// `rea_launcher_win32::report::audience`. Never decide who is watching

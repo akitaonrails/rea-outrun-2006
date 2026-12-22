@@ -20,6 +20,9 @@ rea-launcher-ui.workspace = true
 # Its Windows parts are cfg(windows); who sees a message and what a second
 # start does are portable (tested on the host).
 rea-launcher-win32.workspace = true
+# The BitTorrent engine: the HD pack's "From other players" fallback and
+# sharing (window row and `--download-hd-pack-from-players`).
+rea-launcher-torrent.workspace = true
 # Virtual DirectInput wheel + FFB layer (`rea_dinput.dll`).
 rea-launcher-dinput.workspace = true
 

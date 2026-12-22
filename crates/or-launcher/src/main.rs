@@ -35,7 +35,7 @@ mod app {
     use or_launcher::config::{self, Settings};
     use or_launcher::instance;
     use or_launcher::window::{self, Outcome};
-    use or_launcher::{directx, edition, form, hdpack, runtime, tweaks};
+    use or_launcher::{directx, edition, form, hdpack, runtime, sources, tweaks};
     use rea_launcher::log::Log;
     use rea_launcher::{fsx, paths};
     use rea_launcher_win32::gpu::{self, Glx};
@@ -329,6 +329,85 @@ mod app {
         }
     }
 
+    /// `--get-game`: the curated sources, for the player at a terminal.
+    fn get_game_text() -> String {
+        format!(
+            "{}\n\n{}",
+            rea_launcher::sources::printed("OutRun 2006: Coast 2 Coast", sources::SOURCES),
+            "The window's Play tab shows the same links when the game is not found yet."
+        )
+    }
+
+    /// `--download-hd-pack-from-players`: the HD Pack tab's second button
+    /// without the window — the pack fetched from other players over
+    /// BitTorrent (the swarm's piece check resumes an interrupted fetch);
+    /// switches the pack on when done.
+    fn download_hd_pack_from_players(settings_path: &Path) -> Result<u32, String> {
+        use rea_launcher::download::{Job, Phase};
+        let launcher_dir = launcher_dir().unwrap_or_default();
+        let torrent = hdpack::torrent(&launcher_dir)
+            .ok_or("this copy has no hd-pack.torrent to fetch the pack from other players")?;
+        let root = hdpack::root(&home());
+        let job = std::sync::Arc::new(Job::default());
+        let worker = job.clone();
+        let peers = std::sync::Arc::new(std::sync::Mutex::new(0u32));
+        let seen = peers.clone();
+        let handle = std::thread::spawn(move || {
+            let free = |dir: &Path| disk::free_space(dir);
+            hdpack::install_from_players(
+                &torrent,
+                &root,
+                &free,
+                &worker,
+                &seen,
+                &hdpack::FromPlayers::production(),
+            )
+        });
+        let mut logged = None;
+        while !handle.is_finished() {
+            let phase = job.phase();
+            let connected = *peers.lock().unwrap_or_else(|e| e.into_inner());
+            let what = match phase {
+                Phase::Verifying => Some("checking"),
+                Phase::Downloading { .. } => Some("fetching"),
+                _ => None,
+            };
+            let step = what.zip(phase.fraction().map(|f| (f * 10.0) as u32));
+            if step.is_some() && step != logged {
+                let (what, tenth) = step.unwrap_or_default();
+                log_line(&format!(
+                    "hd pack: {what} {}% from {} player{}",
+                    tenth * 10,
+                    connected,
+                    if connected == 1 { "" } else { "s" }
+                ));
+                logged = step;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+        match handle
+            .join()
+            .map_err(|_| "the fetch stopped unexpectedly".to_string())?
+        {
+            Phase::Done(dir) => {
+                let text = read_settings(settings_path)?.unwrap_or_else(config::template);
+                let text = config::set_key(&text, "hd_textures", "on");
+                let text = config::set_key(&text, "hd_textures_folder", &stored(&dir));
+                if let Some(parent) = settings_path.parent() {
+                    fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+                }
+                fsx::write_atomic(settings_path, text).map_err(|e| e.to_string())?;
+                log_line(&format!(
+                    "hd pack: fetched from other players into {} and switched on",
+                    dir.display()
+                ));
+                Ok(0)
+            }
+            Phase::Failed(e) => Err(e),
+            other => Err(format!("hd pack: {other:?}")),
+        }
+    }
+
     /// `--download-directx`: downloads and unpacks Microsoft's June 2010
     /// DirectX 9 DLLs (`d3dx9_29.dll`, …) without opening the window.
     fn download_directx() -> Result<u32, String> {
@@ -465,7 +544,7 @@ mod app {
         let mut instance = match win32_instance::single(instance::NAME) {
             Ok(guard) => Some(guard),
             Err(running) => {
-                let action = win32_instance::is_action(&switches, &[]);
+                let action = win32_instance::is_action(&switches, instance::COMMANDS);
                 let second = running.second_start(action, Window::Own(window::TITLE));
                 log_line(second.log_line());
                 match instance::message(second, &switches) {
@@ -478,8 +557,17 @@ mod app {
             }
         };
         keep_portable(&settings_path);
+        if switch("--get-game") {
+            // Where the game legitimately comes from, for the player at a
+            // terminal (the window's Play tab shows the same links).
+            command(&get_game_text(), false);
+            return Ok(0);
+        }
         if switch("--download-hd-pack") {
             return download_hd_pack(&settings_path);
+        }
+        if switch("--download-hd-pack-from-players") {
+            return download_hd_pack_from_players(&settings_path);
         }
         if switch("--download-directx") {
             return download_directx();
@@ -796,9 +884,35 @@ mod app {
                 command.env("SDL_JOYSTICK_HIDAPI", "0");
             }
         }
+        // The `seed` setting: while the game runs (often for hours), the
+        // installed pack is shared with the players whose site is gone.
+        // Dropped below, before the saves are written back: nothing
+        // outlives the game run. A sharing that cannot start (no pack
+        // installed, no engine) is a log line, not a failed game run.
+        let seeding = (settings.seed.unwrap_or(false))
+            .then(|| {
+                hdpack::torrent(&launcher_dir().unwrap_or_default())
+                    .map(|torrent| hdpack::Seeding::start(&torrent, &hdpack::root(&home())))
+            })
+            .flatten()
+            .and_then(|started| match started {
+                Ok(seeding) => {
+                    let status = seeding
+                        .status()
+                        .map(|s| s.text())
+                        .unwrap_or_else(|| "sharing".into());
+                    log_line(&format!("hd pack: {status} while the game runs"));
+                    Some(seeding)
+                }
+                Err(reason) => {
+                    log_line(&format!("hd pack: sharing not started: {reason}"));
+                    None
+                }
+            });
         let status = command.status().map_err(|error| {
             format!("cannot start {}: {error}", runtime_dir.join(EXE).display())
         })?;
+        drop(seeding);
         xinput::stop_rumble();
         let code = status.code().unwrap_or(1) as u32;
         log_line(&format!("game exited with {code} (0x{code:08X})"));
@@ -841,5 +955,22 @@ mod app {
         // Held until the game ended and the saves are back.
         drop(instance);
         Ok(code)
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn get_game_names_the_game_and_its_curated_sources() {
+            let text = get_game_text();
+            assert!(text.contains("Get OutRun 2006: Coast 2 Coast"));
+            assert!(text.contains(
+                "PCGamingWiki: https://pcgamingwiki.com/wiki/OutRun_2006:_Coast_2_Coast"
+            ));
+            assert!(text.contains(
+                "GOG Dreamlist: https://www.gog.com/dreamlist/game/outrun-2006-coast-2-coast"
+            ));
+        }
     }
 }
