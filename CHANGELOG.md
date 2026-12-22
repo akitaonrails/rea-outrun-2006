@@ -3,6 +3,8 @@
 
 ## Unreleased
 
+## [0.8.0] - 2026-12-22
+
 ### Added
 
 - **The swarm shares all three** ([docs/SWARM.md](docs/SWARM.md), owner
@@ -789,7 +791,8 @@ Coast 2 Coast on Windows 10/11 and on Linux (Proton, Wine, AppImage).
   builds and publishes the Windows zip and the AppImage; a weekly workflow
   proposing newer OutRun2006Tweaks builds.
 
-[Unreleased]: https://github.com/akitaonrails/rea-outrun-2006/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/akitaonrails/rea-outrun-2006/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/akitaonrails/rea-outrun-2006/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/akitaonrails/rea-outrun-2006/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/akitaonrails/rea-outrun-2006/compare/v0.6.2...v0.7.0
 [0.6.2]: https://github.com/akitaonrails/rea-outrun-2006/compare/v0.6.1...v0.6.2
