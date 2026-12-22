@@ -46,7 +46,9 @@ jobs:
           --icon packaging/appimage/outrun-launcher.png \
           --desktop packaging/appimage/outrun-launcher.desktop \
           --payload linux --optional-payload tweaks --optional-payload vc \
-          --optional-payload soundtrack --cache "$REA_CACHE" \
+          --optional-payload soundtrack \
+          --optional-payload hd-pack.torrent --optional-payload rea-seed.exe \
+          --cache "$REA_CACHE" \
           --name "$name" "dist/$name" dist
       package-dir: dist/OutRunLauncher-*.zip
       package-allowlist: packaging/package.allow

@@ -3,6 +3,13 @@
 
 ## Unreleased
 
+### Fixed
+
+- The Linux AppImage ships the HD pack's swarm pin (`hd-pack.torrent`)
+  and `rea-seed.exe`: **From other players** and sharing reached the
+  Windows zip only, because the AppImage carries an explicit list of
+  payloads.
+
 ## [0.7.0] - 2026-12-22
 
 ### Changed
