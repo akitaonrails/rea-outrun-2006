@@ -3,6 +3,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Updated `rea-launcher-sdk` to `v0.20.0`.
+
 ### Added
 
 - **"Get the game" links**: no copy yet? The Play tab (and
@@ -14,22 +18,27 @@
   beside Download (`--download-hd-pack-from-players` without the window):
   the same verified pack, fetched over BitTorrent from players who
   already have it, piece-checked and resumed like any download. The
-  swarm's pin (`hd-pack.torrent`) ships with the package once the owner
-  records the sharing decision and runs
-  `packaging/update-hd-pack-torrent.sh`; until then the button is not
-  shown (nothing changes for players who already have the launcher).
+  swarm's pin (`hd-pack.torrent`, infohash
+  `3b594c799dde91b5ff8db195355f8c401844560d`) ships with the package,
+  built from the pinned `v0.26.09a` release by
+  `packaging/update-hd-pack-torrent.sh`; the fetched tree carries the
+  same `.complete` marker, so no zip is downloaded on this path.
 - **Sharing** (`seed` setting, `--seed on`): share the installed pack
   with other players while the window is open or the game runs; it stops
-  with the game, sends only the verified pack, and says who is taking
-  it. A headless `rea-seed.exe` ships for always-on machines.
+  with the game, sends only the verified, marker-checked pack, and says
+  who is taking it. A headless `rea-seed.exe` ships for always-on
+  machines (`rea-seed hd-pack.torrent <pack folder>`).
 
 ### Notes
 
-- Bundles `rea-launcher-torrent` (librqbit, Apache-2.0 — MIT OR
-  Apache-2.0 for our part); `deny.toml` and `.cargo/audit.toml` record
-  the three advisories its dependency tree carries, with reasons.
-- Built on the SDK's canary checkout (`[patch]` in `.cargo/config.toml`);
-  re-pin to the released tag before merging.
+- Bundles `rea-launcher-torrent` (librqbit, Apache-2.0; MIT OR
+  Apache-2.0 for our part), built without TLS: the pin's announce URLs
+  are `udp://` trackers. `deny.toml` and `.cargo/audit.toml` record the
+  three advisories its dependency tree carries, with reasons.
+- The peer fetch and sharing were verified end to end on loopback (two
+  engines, host and under Wine); a fetch from a real player, with DHT
+  and the open trackers, is the first live check
+  (docs/RUNTIME_NOTES.md).
 
 ## [0.6.2] - 2026-12-21
 

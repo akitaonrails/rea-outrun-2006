@@ -10,15 +10,21 @@ What was checked by running the game, newest first. Paths use
   itself before release.
 - `--get-game` printed the sources (host test); not yet run from a
   terminal under Wine.
+- The shipped `hd-pack.torrent` (infohash
+  `3b594c799dde91b5ff8db195355f8c401844560d`) was built from the pinned
+  `v0.26.09a` zip; a test keeps it consistent with the HTTPS pin (name,
+  size = unpacked + marker, `udp://` trackers).
 - A peer fetch of the HD pack was proven end to end on loopback with two
-  engines (host and under Wine, i686); a fetch from a real player, with
-  DHT and open trackers, is **pending the shipped `hd-pack.torrent`**
-  (`packaging/update-hd-pack-torrent.sh` has not been run; until it is,
-  the window shows no "From other players" button).
-- Seeding while the game runs (`seed = on`): the engine starts and stops
-  with the run (tests); a real game session seeding to a real player is
-  **pending** the shipped torrent.
-- `rea-seed.exe` headless: not yet run on the owner's machine.
+  engines (host and under Wine, i686); a real fetch from another player
+  over DHT and the open trackers is the first live check.
+- Seeding while the game runs (`seed = on`) and `rea-seed.exe` headless:
+  the engine starts and stops with the run (tests); a real session
+  seeding to a real player is pending the first live peer.
+- The two new window rows (the Get-the-game links on the Play tab, the
+  From other players button and Share the HD pack row on the HD Pack
+  tab) are not in the README screenshots, which a standing note already
+  marks as predating the current layout; retake them with the next
+  window pass.
 
 ## Platform matrix (as of 2026-11-02)
 
